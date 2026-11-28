@@ -8,7 +8,7 @@ Turn a document into rows, and refuse the readings you cannot trust. A PDF, a Wo
 [![gate](https://github.com/truecopydev/truecopy/actions/workflows/gate.yml/badge.svg)](https://github.com/truecopydev/truecopy/actions/workflows/gate.yml)
 [![license](https://img.shields.io/npm/l/truecopy)](LICENSE)
 
-A parser that returns a plausible-looking table from a document it misread is worse than one that returns nothing, because nobody checks a table that looks right. truecopy is the pipeline around whichever reader you write. It holds the door bytes come through and the checks that catch a wrong reading. It shows what the reading decided, and its conformance kit goes red the day the reading stops being honest.
+A parser that returns a plausible-looking table from a document it misread is worse than one that returns nothing, because nobody checks a table that looks right. truecopy is the pipeline around whichever reader you write. It owns the door the bytes come through, and the checks that catch a wrong reading. It shows what the reading decided, and its conformance kit goes red the day the reading stops being honest.
 
 ## Try it on your worst document, right now
 
@@ -56,7 +56,7 @@ That last line is the rule and not the exception. A quoted CSV field may hold th
 
 `explainDocument` names the ruler, so a cut is never a bare list of numbers: `cut at 100, 290` on a page, `cut at characters 7, 22` on a paste, `cut on the delimiter` on a CSV, where the columns _are_ the fields and their indices would tell you nothing.
 
-The second field is `warnings`. **An empty `warnings` is not a promise that the reading is right**: it means nothing looked wrong from the shape of the page, which is a much smaller claim. Every warning is computed without knowing anything about your document: a page with no columns at all, a column that is almost always empty, pages cut differently from one another, a blank page in the middle.
+The second field, `warnings`, is what an ordinary extractor lacks. **An empty `warnings` is not a promise that the reading is right**: it means nothing looked wrong from the shape of the page, which is a much smaller claim. Every warning is computed without knowing anything about your document: a page with no columns at all, a column that is almost always empty, pages cut differently from one another, a blank page in the middle.
 
 Those doubts speak for a page or a column. For the figure itself, `readTable(file, { confidence: true })` adds `confidence`, laid out like `pages`: a number from 0 to 1 for each cell that carries a digit, and a figure at or above `CONFIDENT_ABOVE` is the one to act on without a second look. On 179 tables from 41 annual reports the model had never seen, that threshold serves 9,717 of 10,850 figures and 13 of them are wrong, where 463 of the 10,850 are. It was measured on annual-report tables rendered to PDF with the default cut and claims nothing past that: `null` means nothing was measured there, not a low confidence.
 
@@ -415,7 +415,7 @@ Everything that varies by market, by issuer or by document family is a **value**
 
 ## One reader, or two
 
-A project plugs in one reader, or two. A statement reader may run a positional one when there are coordinates and a line grammar when there are not, and an OCR page is exactly where both apply and the richer read wins. That competition is your business. Everything around it is this library's.
+A project plugs in one reader, or two. A statement reader may run a positional one when there are coordinates and a line grammar when there are not, and an OCR page is exactly where both apply and the richer read wins. That competition is your business, and the pipeline around it is not.
 
 `readTable` is a reader, the default one, so that the first minute costs nothing. It is the on-ramp, not the product. The product is the pipeline and the guarantees around whichever reader ends up doing the work, and every mechanism is exposed on its own precisely so that yours can replace the default one piece at a time.
 
