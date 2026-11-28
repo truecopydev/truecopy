@@ -8,7 +8,7 @@ Turn a document into rows, and refuse the readings you cannot trust. A PDF, a Wo
 [![gate](https://github.com/truecopydev/truecopy/actions/workflows/gate.yml/badge.svg)](https://github.com/truecopydev/truecopy/actions/workflows/gate.yml)
 [![license](https://img.shields.io/npm/l/truecopy)](LICENSE)
 
-A parser that returns a plausible-looking table from a document it misread is worse than one that returns nothing, because nobody checks a table that looks right. truecopy is the pipeline around whichever reader you write: the door bytes come through, the checks that catch a wrong reading, a way to **see** what it decided, and a conformance kit that goes red the day the reading stops being honest.
+A parser that returns a plausible-looking table from a document it misread is worse than one that returns nothing, because nobody checks a table that looks right. truecopy is the pipeline around whichever reader you write. It holds the door bytes come through and the checks that catch a wrong reading. It shows what the reading decided, and its conformance kit goes red the day the reading stops being honest.
 
 ## Try it on your worst document, right now
 
@@ -16,7 +16,7 @@ A parser that returns a plausible-looking table from a document it misread is wo
 npx -y -p truecopy -p pdfjs-dist truecopy a-statement.pdf
 ```
 
-No install, no project, no line of code. The engine is named on the line because it is an **optional** peer dependency and npm does not fetch one on its own: a project that only ever reads a paste or a CSV never downloads a PDF reader, and for those `npx truecopy the-file.csv` is the whole command. Left out on a PDF it says `no-engine` rather than guessing. It prints the cut it made, what each column holds, how often it is filled, and then, on its own, **what it could not vouch for**.
+No install, no project, no line of code. The engine is named on the line because it is an **optional** peer dependency, and npm does not fetch one on its own. A project that only ever reads a paste or a CSV never downloads a PDF reader, and for those `npx truecopy the-file.csv` is the whole command. Left out on a PDF it says `no-engine` rather than guessing. It prints the cut it made, what each column holds, how often it is filled, and then, on its own, **what it could not vouch for**.
 
 ```
 page 1 - cut at 68, 229, 356, 411, 490
@@ -56,15 +56,15 @@ That last line is the rule and not the exception. A quoted CSV field may hold th
 
 `explainDocument` names the ruler, so a cut is never a bare list of numbers: `cut at 100, 290` on a page, `cut at characters 7, 22` on a paste, `cut on the delimiter` on a CSV, where the columns _are_ the fields and their indices would tell you nothing.
 
-The second field is why this is not just another extractor. **An empty `warnings` is not a promise that the reading is right**: it means nothing looked wrong from the shape of the page, which is a much smaller claim. Every warning is computed without knowing anything about your document: a page with no columns at all, a column that is almost always empty, pages cut differently from one another, a blank page in the middle.
+The second field is `warnings`. **An empty `warnings` is not a promise that the reading is right**: it means nothing looked wrong from the shape of the page, which is a much smaller claim. Every warning is computed without knowing anything about your document: a page with no columns at all, a column that is almost always empty, pages cut differently from one another, a blank page in the middle.
 
 Those doubts speak for a page or a column. For the figure itself, `readTable(file, { confidence: true })` adds `confidence`, laid out like `pages`: a number from 0 to 1 for each cell that carries a digit, and a figure at or above `CONFIDENT_ABOVE` is the one to act on without a second look. On 179 tables from 41 annual reports the model had never seen, that threshold serves 9,717 of 10,850 figures and 13 of them are wrong, where 463 of the 10,850 are. It was measured on annual-report tables rendered to PDF with the default cut and claims nothing past that: `null` means nothing was measured there, not a low confidence.
 
-A table of accounts also checks itself: a total is printed under its terms, or to their right, and a misread cell breaks the equality. `readTable(file, { sums: true })` adds `sums`, the sums that hold exactly, and `proven`, laid out like `pages`: true for a term or a total of one of them. On 386 tables from 87 annual reports that no tuning had seen, a sum holds 7,827 of the 21,818 figures and none of them is wrong; among the 2,050 figures the confidence does not serve, it proves 304, none wrong either. A sum does not answer for what it cannot see: a sign that only a detached dash carries, a figure whose leading group could be a glued note reference, a total under three digits. `false` is not a doubt, only a cell no sum vouches for.
+A table of accounts also checks itself: a total is printed under its terms, or to their right, and a misread cell breaks the equality. `readTable(file, { sums: true })` adds `sums`, the sums that hold exactly, and `proven`, laid out like `pages`: true for a term or a total of one of them. On 386 tables from 87 annual reports that no tuning had seen, a sum holds 7,827 of the 21,818 figures and none of them is wrong. Among the 2,050 figures the confidence does not serve, it proves 304, and none of those is wrong either. A sum does not answer for what it cannot see: a sign that only a detached dash carries, a figure whose leading group could be a glued note reference, a total under three digits. `false` is not a doubt, only a cell no sum vouches for.
 
 Two columns of figures set close together can land in one cell: a bracket printed apart from its figure fills the gap between them, and the row reads "( 7,604 ) 3,372". `readTable(file, { figureEdges: true })` parts them where a void comes back ahead of a figure, after a value that was already complete, and never inside a number printed in groups of three. On those 386 tables, the figures read wrong and not served fall from 874 to 343, and the figures served or proven go from 92.00 % to 93.84 %, right 99.93 % of the time. It moves cells, so it is an option: the default cut is unchanged.
 
-`findings` is that same list with a `code` on it, plus the page and the column it is about. A person reads the sentence; a program branches on the code, and never on English that could be reworded tomorrow.
+`findings` is that same list with a `code` on it, plus the page and the column it is about. A person reads the sentence. A program branches on the code, never on English that could be reworded tomorrow.
 
 When the rows have to be **trusted** (when something downstream acts on them), the rest of this page is how.
 
@@ -130,7 +130,7 @@ Text, not an image: it goes into a terminal, a CI log, a bug report, a test's ex
 
 The usual way to read a table is to tune settings until one issuer's layout comes out right. It works, and it stops working at the second issuer: every new bank, every new format, every redesign is another block of settings that only its author understands.
 
-truecopy learns the table from the table. A column full of dates **is** the date column, whatever its header says; a row that breaks what every other row does is a total, a balance, a footer.
+truecopy learns the table from the table. A column full of dates **is** the date column, whatever its header says. A row that breaks what every other row does is a total, a balance or a footer.
 
 ```ts
 import { findRowAnomalies } from 'truecopy/signature';
@@ -145,7 +145,7 @@ It reads no label, so it survives an issuer you have never seen. A list of forbi
 
 What reads no label is the **judgement**: which rows belong to the table, which column holds what. The **cut** is a different problem, and it is the one that still needs help.
 
-Measured on a real bank statement whose header labels were deliberately hidden: the page-wide spread of x proposed **twelve** columns where the table had five, because it counts the letterhead, the address block and the footer as evidence of where a column starts. Cut on the rows that share the table's shape instead (the ones carrying a date and an amount), it proposed five, and three of the five roles were named from content alone.
+The test was a real bank statement whose header labels were deliberately hidden. The page-wide spread of x proposed **twelve** columns where the table had five, because it counts the letterhead, the address block and the footer as evidence of where a column starts. Cut on the rows that share the table's shape instead (the ones carrying a date and an amount), it proposed five, and three of the five roles were named from content alone.
 
 **`boundariesFromRecurrence` is the general answer**, and `readTable` uses it: keep only the x that come back row after row, because a real column's left edge recurs and a word inside a description does not. On the statement above it took the cut from twelve columns to seven, and named the rest as thin. Where the page gives you something better to trust (a header row, a rule), `boundariesFromAnchors` takes it.
 
@@ -155,7 +155,7 @@ And whatever you do, keep the self-check. On that same statement the reading sti
 
 ## Every value knows where it came from
 
-A value you cannot point at is a value nobody can check. Handed a list of figures, a person has to hunt through the document again; handed a **place**, they jump to it, and that difference is what makes a correction screen used or abandoned.
+A value you cannot point at is a value nobody can check. Handed a list of figures, a person has to hunt through the document again. Handed a **place**, they jump to it. That difference decides whether a correction screen gets used or abandoned.
 
 ```ts
 import { cellsOf, placesOf } from 'truecopy/layout';
@@ -245,7 +245,7 @@ const violation = validate(CAREER, rows);
 // null, or { cause: 'too-few-records', conforming: 1, expected: 5 }
 ```
 
-The schema is **pure data**: no accessor, no closure, nothing that does not survive JSON. It can be served, versioned, refined by whoever reads the documents, and swapped for another market without a deploy. What is missing is named; your application writes the sentence in its own voice.
+The schema is **pure data**: no accessor, no closure, nothing that does not survive JSON. It can be served, versioned, refined by whoever reads the documents, and swapped for another market without a deploy. The schema names what is missing, and your application writes the sentence in its own voice.
 
 **Already declared that row type in Zod, Valibot or ArkType?** Do not declare it twice. Any [Standard Schema](https://standardschema.dev) works, and truecopy adds the part a per-record validator cannot know: how many well-formed records make a document.
 
@@ -263,8 +263,8 @@ It stays rare for a reason that is not technical: a benchmark rewards a confiden
 
 The five laws a reader is written to:
 
-1. **The document checks itself.** A bank statement carries `opening + Σ = closing`; a career record announces its own total of quarters. Setting your reading against what the document declares is the only check that depends on no layout.
-2. **Refusing beats returning a plausible table.** The worst defect is not missing an anomaly; it is inventing twenty-two of them out of a document you misread.
+1. **The document checks itself.** A bank statement carries `opening + Σ = closing`, and a career record announces its own total of quarters. Setting your reading against what the document declares is the only check that depends on no layout.
+2. **Refusing beats returning a plausible table.** Missing an anomaly is a defect. Inventing twenty-two of them out of a document you misread is the worst one.
 3. **Counting is not measuring.** Running two readings and keeping "the one that finds more rows" always picks the worse: a reader that cuts badly turns footnotes into data.
 4. **The reader proposes, the person confirms.** The correction is part of the product, not the recovery path.
 5. **Every quantifier is bounded.** These patterns run over a whole document, line by line.
@@ -296,7 +296,7 @@ A document read once, offline, into values a site then serves for months cannot
 re-run its extraction per reader. What proves such a value is not the
 extraction: it is the SENTENCE, stored nowhere, found again in the document at
 display time from a short **anchor** kept beside the value. Nothing recopies the
-text, so a value cannot drift from it; and the day the document is revised, the
+text, so a value cannot drift from it. The day the document is revised, the
 anchor stops falling and the absence is the alarm.
 
 ```ts
@@ -322,12 +322,12 @@ sheds is a display decision.
 And an anchor that still falls proves the paragraph exists, never what it SAYS.
 Measured on one planning code: a rule displayed as `35 m from the axis` sat
 beside a sentence about the same road reading `a minimum setback of 10 metres`.
-`missingFigures` is what sees that; `proofSpan` is what says whether the reader
+`missingFigures` sees that. `proofSpan` says whether the reader
 reaches the figure before the screen cuts the citation off.
 
 ## The kit that makes it compulsory
 
-An interface is dodged with a `return null`; an assertion is not. Drop the kit into your gate with a corpus of your own:
+A `return null` dodges an interface, never an assertion. Drop the kit into your gate with a corpus of your own:
 
 ```ts
 import { checkContract, contractReport, failures, pdfWithText } from 'truecopy/kit';
@@ -362,7 +362,7 @@ The six rules, numbered on their own: the laws above are what a reader is writte
 5. A document without substance is **refused**, not silently returned empty.
 6. A document of **another kind** is refused: you supply the corpus of what it must be told apart from, because only you know.
 
-`contractReport` turns the run into a file you commit. A reading that quietly falls from twenty-six records to twenty-four passes every rule and no assertion notices; the diff does.
+`contractReport` turns the run into a file you commit. A reading that quietly falls from twenty-six records to twenty-four passes every rule and slips past every assertion, but not past the diff.
 
 The fifth law (every quantifier bounded) is not in the kit, because a naive source scan produces false positives. It is held by `eslint-plugin-regexp` and its `no-super-linear-backtracking` and `no-super-linear-move` rules, in your own gate.
 
@@ -378,26 +378,26 @@ Five methods before anything runs is a wall, and a wall in front of an interface
 
 Each one is also its own entry point, so a project that wants one pays for one.
 
-| Module                             | `truecopy/…` | What it does                                                                          |
-| ---------------------------------- | ------------ | ------------------------------------------------------------------------------------- |
-| [`open.ts`](src/open.ts)           | `open`       | bytes → pages → rows: size cap, page cap, deadline, engine released, engine swappable |
-| [`layout.ts`](src/layout.ts)       | `layout`     | the pure geometry: rows, columns, cells, places, no engine, no bytes, no clock        |
-| [`table.ts`](src/table.ts)         | `table`      | `readTable(file)`: the two-line path, and what it will not vouch for                  |
-| [`notation.ts`](src/notation.ts)   | `notation`   | how the page writes a number and a date, never what they mean                         |
-| [`classify.ts`](src/classify.ts)   | `classify`   | is this the kind of document expected, precedence included                            |
-| [`columns.ts`](src/columns.ts)     | `columns`    | what each column contains, counted once                                               |
-| [`roles.ts`](src/roles.ts)         | `roles`      | what each column is, deduced from that                                                |
-| [`records.ts`](src/records.ts)     | `records`    | which rows belong to the same record, when a printed row is not one                   |
-| [`labels.ts`](src/labels.ts)       | `labels`     | which cells could be the value a label announces, closest first                       |
-| [`signature.ts`](src/signature.ts) | `signature`  | which rows break the table's own type signature                                       |
-| [`schema.ts`](src/schema.ts)       | `schema`     | the fields, formats and count a reading must satisfy                                  |
-| [`cite.ts`](src/cite.ts)           | `cite`       | the rows a model cited, and whether they really carry each value                      |
-| [`verify.ts`](src/verify.ts)       | `verify`     | the values another reader returned: confirmed, contradicted, or neither               |
-| [`anchor.ts`](src/anchor.ts)       | `anchor`     | the passage a stored value came from, found again in the document                     |
-| [`explain.ts`](src/explain.ts)     | `explain`    | what all of the above decided, in words                                               |
-| [`pattern.ts`](src/pattern.ts)     | `pattern`    | domain knowledge as **data**, compiled behind a ReDoS guard                           |
-| [`contract.ts`](src/contract.ts)   | `contract`   | what an honest reading looks like                                                     |
-| [`kit.ts`](src/kit.ts)             | `kit`        | what makes it compulsory                                                              |
+| Module                             | `truecopy/…` | What it does                                                                                 |
+| ---------------------------------- | ------------ | -------------------------------------------------------------------------------------------- |
+| [`open.ts`](src/open.ts)           | `open`       | from bytes to pages to rows: size cap, page cap, deadline, engine released, engine swappable |
+| [`layout.ts`](src/layout.ts)       | `layout`     | the pure geometry: rows, columns, cells, places, no engine, no bytes, no clock               |
+| [`table.ts`](src/table.ts)         | `table`      | `readTable(file)`: the two-line path, and what it will not vouch for                         |
+| [`notation.ts`](src/notation.ts)   | `notation`   | how the page writes a number and a date, never what they mean                                |
+| [`classify.ts`](src/classify.ts)   | `classify`   | is this the kind of document expected, precedence included                                   |
+| [`columns.ts`](src/columns.ts)     | `columns`    | what each column contains, counted once                                                      |
+| [`roles.ts`](src/roles.ts)         | `roles`      | what each column is, deduced from that                                                       |
+| [`records.ts`](src/records.ts)     | `records`    | which rows belong to the same record, when a printed row is not one                          |
+| [`labels.ts`](src/labels.ts)       | `labels`     | which cells could be the value a label announces, closest first                              |
+| [`signature.ts`](src/signature.ts) | `signature`  | which rows break the table's own type signature                                              |
+| [`schema.ts`](src/schema.ts)       | `schema`     | the fields, formats and count a reading must satisfy                                         |
+| [`cite.ts`](src/cite.ts)           | `cite`       | the rows a model cited, and whether they really carry each value                             |
+| [`verify.ts`](src/verify.ts)       | `verify`     | the values another reader returned: confirmed, contradicted, or neither                      |
+| [`anchor.ts`](src/anchor.ts)       | `anchor`     | the passage a stored value came from, found again in the document                            |
+| [`explain.ts`](src/explain.ts)     | `explain`    | what all of the above decided, in words                                                      |
+| [`pattern.ts`](src/pattern.ts)     | `pattern`    | domain knowledge as **data**, compiled behind a ReDoS guard                                  |
+| [`contract.ts`](src/contract.ts)   | `contract`   | what an honest reading looks like                                                            |
+| [`kit.ts`](src/kit.ts)             | `kit`        | what makes it compulsory                                                                     |
 
 ## Precedence, and why it is stated rather than ordered
 
@@ -407,15 +407,15 @@ Three notions and no more: a **pattern set** (all of its patterns), a **requirem
 
 ## It knows nothing about your documents
 
-It has never heard of a date, an amount, a debit or a quarter. You name the **kind** of a cell and the **role** you want back; this library counts, divides, compares, and says which rule broke.
+It has never heard of a date, an amount, a debit or a quarter. You name the **kind** of a cell and the **role** you want back. This library counts, divides, compares, and says which rule broke.
 
 That is deliberate. A library that shipped the meaning would force the next project to describe its document in a vocabulary designed for someone else's.
 
-Everything that varies by market, by issuer or by document family is a **value**, not a branch; see `pattern.ts`. A value can be served by a backend, refined by whoever reads the documents, versioned, and swapped for another market without a deploy. A branch can only be changed by whoever can change the code. Profiles carry regular expressions and JSON does not, so they travel as `{ source, flags }` and are rebuilt here, which is exactly where the danger is, and where the guard goes. A rejected pattern compiles to one that never matches, so the feature degrades and the page stays alive.
+Everything that varies by market, by issuer or by document family is a **value**, not a branch (see `pattern.ts`). A backend can serve a value, whoever reads the documents can refine it, and it can be versioned and swapped for another market without a deploy. Only whoever can change the code can change a branch. Profiles carry regular expressions and JSON does not, so they travel as `{ source, flags }` and are rebuilt here, which is exactly where the danger is, and where the guard goes. A rejected pattern compiles to one that never matches, so the feature degrades and the page stays alive.
 
 ## One reader, or two
 
-A project plugs in one reader, or two. A statement reader may run a positional one when there are coordinates and a line grammar when there are not, and an OCR page is exactly where both apply and the richer read wins. That competition is your business; everything around it is not.
+A project plugs in one reader, or two. A statement reader may run a positional one when there are coordinates and a line grammar when there are not, and an OCR page is exactly where both apply and the richer read wins. That competition is your business. Everything around it is this library's.
 
 `readTable` is a reader, the default one, so that the first minute costs nothing. It is the on-ramp, not the product. The product is the pipeline and the guarantees around whichever reader ends up doing the work, and every mechanism is exposed on its own precisely so that yours can replace the default one piece at a time.
 
@@ -423,11 +423,11 @@ A project plugs in one reader, or two. A statement reader may run a positional o
 
 A library with no stated limit grows one every release. These are refusals, not a roadmap.
 
-- **It will never ship the meaning of your documents.** No date, no amount, no debit, no quarter, no issuer. Domain knowledge travels as **data** (`pattern.ts`, `schemaOf`), because a value can be versioned and swapped for another market, and a branch can only be changed by whoever can change the code.
+- **It will never ship the meaning of your documents.** No date, no amount, no debit, no quarter, no issuer. Domain knowledge travels as **data** (`pattern.ts`, `schemaOf`), because a value can be versioned and swapped for another market, and only whoever can change the code can change a branch.
 - **It will never grow per-issuer configuration.** Tuning settings until one bank comes out right is the approach this library exists to replace. A layout it reads badly is a defect or a documented limit, never a preset.
-- **It will never become a CSV parser.** It splits on four delimiters, and only where the count recurs line after line. A quoted file is handed back whole with a warning, because half-parsing a quoted CSV is exactly the plausible-but-wrong reading argued against everywhere else here. Reach for a real CSV library; this door exists for a paste, an export, an OCR line.
+- **It will never become a CSV parser.** It splits on four delimiters, and only where the count recurs line after line. A quoted file is handed back whole with a warning, because half-parsing a quoted CSV is exactly the plausible-but-wrong reading argued against everywhere else here. Reach for a real CSV library. This door exists for a paste, an export, an OCR line.
 - **It will never become a validation library.** `schemaOf` bounds a reading: formats, and how many records make a document. Anything richer belongs to Zod or Valibot, and `validateWith` takes theirs rather than competing with it.
-- **It will never carry an engine of its own.** PDFs go through `pdfjs-dist`, which stays an **optional** peer dependency; a `.docx` and a `.odt` are ZIPs of XML, so they are read with what the platform already has and cost no dependency at all. No OCR engine, no spreadsheet reader, no legacy `.doc`. Anything else, you hand over as bytes or text - and bytes it cannot read are refused by name rather than decoded into mojibake.
+- **It will never carry an engine of its own.** PDFs go through `pdfjs-dist`, which stays an **optional** peer dependency. A `.docx` and a `.odt` are ZIPs of XML, so they are read with what the platform already has and cost no dependency at all. No OCR engine, no spreadsheet reader, no legacy `.doc`. Anything else, you hand over as bytes or text - and bytes it cannot read are refused by name rather than decoded into mojibake.
 - **It will never touch the filesystem, the network or a clock you did not pass in.** It runs in a browser. `bin/truecopy.mjs` is the single exception, and it is a command, not the library.
 - **It will never grow a second cut.** One vote on which left edges recur, one set of thresholds, three rulers. A format that needs its own algorithm needs its own library.
 
@@ -435,7 +435,7 @@ A library with no stated limit grows one every release. These are refusals, not 
 
 Node 20+, ESM. `pdfjs-dist` is an **optional** peer dependency, loaded on demand and only for PDFs: reading text, a paste or a CSV needs nothing.
 
-pdf.js is used through its **legacy** build, deliberately: the modern one refuses to run outside a browser, which would make the whole chain untestable. **In Node, pass no engine at all** and that build is imported for you. Nine ingestion scripts across two consumers import it by hand and pass it as `pdfjs`, which works and is redundant; the option is there for a browser reader under a byte budget, which is the one case where the modern build is worth its own import.
+pdf.js is used through its **legacy** build, deliberately: the modern one refuses to run outside a browser, which would make the whole chain untestable. **In Node, pass no engine at all** and that build is imported for you. Nine ingestion scripts across two consumers import it by hand and pass it as `pdfjs`, which works and is redundant. The option is there for a browser reader under a byte budget, which is the one case where the modern build is worth its own import.
 
 If you want the worker, resolve its URL yourself and pass it in, because every bundler spells that differently and picking one here would lock you into it:
 
@@ -463,12 +463,12 @@ The file is read there and truecopy makes no network call. What a tool RETURNS i
 }
 ```
 
-Five tools, and every answer opens with a **verdict**: `reliable`, `doubtful` or `unreadable`. `unreadable` is a file that did not open; `doubtful` is a reading where at least one thing looked wrong, and the findings say what and where; `reliable` means nothing looked wrong from the shape of the page, which is **not** "this reading is right", and the answer says so in those words. A model reads the verdict before it leans on a figure.
+Five tools, and every answer opens with a **verdict**: `reliable`, `doubtful` or `unreadable`. `unreadable` is a file that did not open. `doubtful` is a reading where at least one thing looked wrong, and the findings say what and where. `reliable` means nothing looked wrong from the shape of the page, which is **not** "this reading is right", and the answer says so in those words. A model reads the verdict before it leans on a figure.
 
 - **`read_table`** turns a PDF, a CSV, a TSV or a saved paste into rows: the cut, how often each column is filled, the rows numbered, and what the reading **could not vouch for**. Bounded at 200 rows a call, and what it left is counted rather than dropped.
 - **`find_amounts`** lists the figures written with a given number of decimals (two by default, which is how a page tells money from a reference number), each with the characters as printed and the row and column to cite.
-- **`find_dates`** lists the cells that start with a date, read in the day-month order you **state**, never one it guesses; a row without a year is a date only when the year is given.
-- **`check_citations`** takes the records a model claims to have read, each citing the rows it came from, and says which values the cited rows do not print. A JSON number is checked as a figure with the document's own decimal mark, a JSON string as its words in order. It answers "was this read or invented", never "is this complete", and it says so. `read_table` and `check_citations` return the `digest` of the bytes read; passed back, it makes a later call refuse a file changed in between.
+- **`find_dates`** lists the cells that start with a date, read in the day-month order you **state**, never one it guesses. A row without a year is a date only when the year is given.
+- **`check_citations`** takes the records a model claims to have read, each citing the rows it came from, and says which values the cited rows do not print. A JSON number is checked as a figure with the document's own decimal mark, a JSON string as its words in order. It answers "was this read or invented", never "is this complete", and it says so. `read_table` and `check_citations` return the `digest` of the bytes read. Passed back, it makes a later call refuse a file changed in between.
 - **`verify_values`** takes the values another reader returned from the document (a model reading the page image, an extraction API), each under the label of its row, and answers `confirmed`, `contradicted` or `not-found` for each one. It does not read in the other reader's place, and it contradicts only from cells it read surely: everything else is `not-found`, which is not a verdict on the value. It cannot see the column, so a figure confirmed on its row may still be last year's.
 
 **Nothing is uploaded, because there is nowhere to upload it to.** The server runs where the file already is, makes no network call, and opens no file it was not handed. A statement, a payslip and a career record are the worst documents there are to send anywhere, and a server has nothing to compute on them that this does not compute in place. Set `TRUECOPY_MCP_ROOT` and it opens nothing outside that directory, symbolic links resolved before the check.
@@ -479,10 +479,10 @@ It speaks the 2026-07-28 revision and the ones before it, so a host that opens w
 
 You were handed a statement, an invoice, an export, and asked for a figure in it. The failure that matters is not a figure you miss, it is a figure you return that the document never printed, and it reads exactly like a success. So:
 
-1. Call `read_table` and read the **verdict** before anything else. `unreadable` means there is nothing to lean on: say so. `doubtful` means something looked wrong; the findings say which page and column, and a figure from there is a figure to flag. `reliable` means nothing looked wrong, and that is the whole claim.
+1. Call `read_table` and read the **verdict** before anything else. `unreadable` means there is nothing to lean on: say so. `doubtful` means something looked wrong. The findings say which page and column, and a figure from there is a figure to flag. `reliable` means nothing looked wrong, and that is the whole claim.
 2. Take figures with `find_amounts` and dates with `find_dates` rather than reading them off the prose: each comes with the row it was printed in.
 3. Before any value of yours is acted on, cite its rows to `check_citations`. A value the cited rows do not print was not read from them: re-read it or drop it.
-4. Never fill a gap. A missing total is a missing total, not an opportunity to add the lines up; the document is the only source, and the checks only ever point at it.
+4. Never fill a gap. A missing total is a missing total, not an opportunity to add the lines up. The document is the only source, and the checks only ever point at it.
 
 Serving these tools from something larger - a server of your own, another transport - is [`truecopy/mcp`](src/mcp.ts): `TOOLS` are the descriptors, and `respond` answers one JSON-RPC message given a way to turn a path into a `File`.
 
