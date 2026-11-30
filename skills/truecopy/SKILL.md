@@ -100,6 +100,13 @@ Three fields decide how you write the rest, and each has a wrong first instinct:
   them where the rows agree on a void ahead of a figure. It adds a column to
   the pages it cuts, so ask for it on accounts tables and keep the default
   elsewhere.
+- **`sure: true`, when the question is "which figures do I check?".**
+  `readTable(file, { sure: true })` adds `sure`, laid out like `pages`: true
+  for a figure a sum proves or a confidence model serves. It needs neither
+  `sums` nor `confidence`. With `figureEdges` and `pairedParentheses` both on,
+  a second model learned on that cut adds the cells the first one leaves.
+  Act on a `true`, send a `false` to a second look: `false` is not an error
+  found, only a figure nobody vouched for.
 - **`sums: true`, on accounts tables.** A total printed under its terms, or to
   their right, checks the cells it adds up: misread one and the equality
   breaks. `readTable(file, { sums: true })` adds `sums`, the sums that hold

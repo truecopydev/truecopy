@@ -9,6 +9,21 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+### Added
+
+- **`readTable(file, { sure: true })` says which figures need no second look,
+  into `Table.sure`.** One answer per cell out of everything that can vouch for
+  it: a sum printed on the page that holds exactly, and the confidence at or
+  above `CONFIDENT_ABOVE`. Neither `sums` nor `confidence` has to be on. With
+  `figureEdges` and `pairedParentheses` both on, a second model adds to the
+  first: the cut those options make holds cells the first model never learned
+  on, read right and not served. The second one learned on that cut, from the
+  same geometry plus the text of the neighbouring cells, and only ever adds a
+  cell. Measured on 386 tables of annual reports it was never tuned on, with
+  both options: the cells served or proven go from 94.51 % to 96.77 %, right
+  99.94 % of the time against 99.93 %, and none of the 544 cells added is
+  wrong. It moves no cell, and a reading without the option is unchanged.
+
 ## [2.0.28] - 2026-11-28
 
 ### Added
