@@ -29,6 +29,7 @@ import { columnCount, profileColumns } from './columns.js';
 import { decimalMarkOf, findNumbers, type DecimalMark } from './notation.js';
 import { cellConfidence } from './confidence.js';
 import { provenCells, provenSums, type Sum } from './sums.js';
+import { sureCells } from './sure.js';
 
 /**
  * What a reading could not vouch for, named rather than only worded.
@@ -160,6 +161,15 @@ export interface Table {
 	 * a doubt, it only says no sum on the page vouches for the cell.
 	 */
 	proven?: boolean[][][];
+	/**
+	 * Which figures can be acted on without a second look, laid out exactly
+	 * like `pages`. Only there when the `sure` option asked for it.
+	 *
+	 * `sure[i][j][k]` is true when a sum printed on the page proves
+	 * `pages[i][j][k]`, or when a confidence model serves it. `false` is not an
+	 * error found, it is a cell nobody vouched for: the one to check.
+	 */
+	sure?: boolean[][][];
 }
 
 /**
@@ -426,6 +436,23 @@ export interface TableOptions extends OpenOptions {
 	 * an option: a page it cuts has one column more than it had.
 	 */
 	figureEdges?: boolean;
+	/**
+	 * Say which figures need no second look, into `Table.sure`. Off unless
+	 * asked for.
+	 *
+	 * One answer per cell out of everything that can vouch for it: a sum that
+	 * holds exactly, as `sums` finds them, and the confidence at or above
+	 * `CONFIDENT_ABOVE`, as `confidence` scores it. Neither option has to be on.
+	 * It moves no cell: the reading is the same with it on or off.
+	 *
+	 * With `figureEdges` and `pairedParentheses` both on, a second model adds to
+	 * the first. The cut those options make holds cells the first model never
+	 * learned on: read right, and not served. The second one learned on that
+	 * cut, from the same geometry plus the text of the neighbouring cells, and
+	 * only ever adds a cell. With `numberEdges` no confidence applies, so only
+	 * a sum makes a cell sure.
+	 */
+	sure?: boolean;
 }
 
 const withFigureEdges = (rows: Row[], cut: number[]): number[] =>
@@ -492,6 +519,12 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 	if (options.sums) {
 		table.sums = provenSums(pages);
 		table.proven = provenCells(pages, table.sums);
+	}
+	if (options.sure) {
+		table.sure = sureCells(table, provenCells(pages, table.sums ?? provenSums(pages)), {
+			scored: !options.numberEdges,
+			onNewCut: Boolean(options.figureEdges && options.pairedParentheses)
+		});
 	}
 	return table;
 }

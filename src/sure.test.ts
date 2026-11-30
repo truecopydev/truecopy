@@ -1,0 +1,260 @@
+import { describe, expect, it } from 'vitest';
+import type { Document, PositionedItem } from './document.js';
+import { addedConfidence, sureCells } from './sure.js';
+import { readTable, type Finding } from './table.js';
+import { pdfWithText } from './kit.js';
+
+/*
+ * The second model, pinned to the reference it was measured with.
+ *
+ * Its weights were learned and judged outside this repository, by a bench that
+ * computes the same traits from a reading. Every expected number below comes
+ * from that reference, on the readings written here: a port that drifts from
+ * it by one trait is a different model wearing the measured one's figures.
+ */
+interface Case {
+	cut: number[];
+	cells: string[][];
+	proven: boolean[][];
+	findings?: Finding[];
+	expected: (number | null)[][];
+}
+
+/** One item per filled cell, a figure set flush right in its column: the layout the reference was given. */
+const itemsOf = ({ cut, cells }: Case): PositionedItem[][] => {
+	const edges = [10, ...cut, 500];
+	return cells.map((row) =>
+		row.flatMap((cell, c) => {
+			if (cell.trim() === '') return [];
+			const width = 5 * cell.length;
+			const flushRight = Math.max(edges[c] + 1, edges[c + 1] - 6 - width);
+			const x = /\d/.test(cell) && c > 0 ? flushRight : edges[c] + 2;
+			return [{ text: cell, x, y: 0, width, height: 10 }];
+		})
+	);
+};
+
+const reading = (
+	page: Case
+): { pages: string[][][]; boundaries: number[][]; findings: Finding[]; document: Document } => {
+	const rows = itemsOf(page);
+	return {
+		pages: [page.cells],
+		boundaries: [page.cut],
+		findings: page.findings ?? [],
+		document: {
+			pages: [
+				{
+					pageNumber: 1,
+					width: 595,
+					height: 842,
+					items: rows.flat(),
+					rows: rows.map((items) => ({ y: 0, items, text: '' })),
+					columnBoundaries: []
+				}
+			],
+			text: '',
+			origin: 'pdf',
+			name: 'table.pdf'
+		}
+	};
+};
+
+const ACCOUNTS: Case = {
+	cut: [200, 260, 330, 400],
+	cells: [
+		['Revenue', '4', '12 345', '11 208', '2024'],
+		['Cost of sales', '', '(8 120)', '(7 615)', '(1)'],
+		['Gross margin', '', '4 225', '3 593', '05'],
+		['Staff costs 2', '5.3', '453', '988', '3 (1 200'],
+		['Other income', '20', ', 21 7', '312 4', '1 2'],
+		['Total', '', '16 570', '14 801', '12,5 %']
+	],
+	proven: [
+		[false, false, true, true, false],
+		[false, false, true, true, false],
+		[false, false, true, true, false],
+		[false, false, false, false, false],
+		[false, false, false, false, false],
+		[false, false, false, false, false]
+	],
+	expected: [
+		[null, 0.996303218600805, 0.8789960044787536, 0.9947810346118957, 0.9224686894955398],
+		[null, null, 0.9498930301990993, 0.9989188989614347, 0.935587796522354],
+		[null, null, 0.8872156385611664, 0.9973986362574213, 0.03966165020799328],
+		[
+			0.0003758124788654227, 0.9960126701932872, 0.5364303831485251, 0.9681159784731531,
+			0.00046028572547573976
+		],
+		[
+			null,
+			0.0009862046401777347,
+			0.0043619580487693765,
+			0.007722992085260838,
+			0.004383136056520742
+		],
+		[null, null, 0.8433709634093972, 0.9962041016524933, 0.9853633254476197]
+	]
+};
+
+const SINGLE: Case = {
+	cut: [200],
+	cells: [['Net income', '1 234']],
+	proven: [[false, false]],
+	expected: [[null, 0.9999025326675093]]
+};
+
+const RAGGED: Case = {
+	cut: [200, 300],
+	cells: [
+		['Assets', '100 200', '300'],
+		['Note 12', '7'],
+		['Equity', '(45', '600)']
+	],
+	proven: [
+		[false, false, false],
+		[false, false],
+		[false, false, false]
+	],
+	expected: [
+		[null, 0.9852827476386897, 0.9627596458938968],
+		[0.0004536666965475611, 0.9868216315339509],
+		[null, 0.006595154120100477, 0.0069982470158355126]
+	]
+};
+
+const WIDE: Case = {
+	cut: [200, 240, 380],
+	cells: [
+		['Revenue', '4', '12 345', '11 208'],
+		['Cost of sales', '', '(8 120)', '(7 615)'],
+		['Gross margin', '5', '4 225', '3 593'],
+		['Total', '', '16 570', '14 801']
+	],
+	proven: [
+		[false, false, false, true],
+		[false, false, false, true],
+		[false, false, false, true],
+		[false, false, false, true]
+	],
+	findings: [
+		{ code: 'blank-page', message: 'b', page: 1 },
+		{ code: 'blank-page', message: 'b', page: 1 },
+		{ code: 'pages-disagree', message: 'd' },
+		{ code: 'thin-column', message: 't', page: 1, column: 2 }
+	],
+	expected: [
+		[null, 0.9984551530583999, 0.9971057819515181, 0.9993642958686138],
+		[null, null, 0.9988037030164708, 0.9998587113757155],
+		[null, 0.9976951277602569, 0.9969660318685066, 0.9993335273946032],
+		[null, null, 0.994587299714593, 0.999358344366717]
+	]
+};
+
+/** Twelve decimals: the reference and the port add the same terms in another order. */
+const rounded = (rows: (number | null)[][]): (number | null)[][] =>
+	rows.map((row) => row.map((value) => (value === null ? null : Number(value.toFixed(12)))));
+
+const scored = (page: Case): (number | null)[][] =>
+	rounded(addedConfidence(reading(page), [page.proven])[0]);
+
+describe('addedConfidence', () => {
+	it('scores a page of accounts as the reference does, cut values and notes included', () => {
+		expect(scored(ACCOUNTS)).toEqual(rounded(ACCOUNTS.expected));
+	});
+
+	it('scores a figure that has no neighbour in its column', () => {
+		expect(scored(SINGLE)).toEqual(rounded(SINGLE.expected));
+	});
+
+	it('scores rows of unequal length', () => {
+		expect(scored(RAGGED)).toEqual(rounded(RAGGED.expected));
+	});
+
+	it('scores a wide column under findings', () => {
+		expect(scored(WIDE)).toEqual(rounded(WIDE.expected));
+	});
+});
+
+describe('sureCells', () => {
+	it('adds the cell the frozen model left, on the new cut only', () => {
+		const onNewCut = sureCells(reading(WIDE), [WIDE.proven], { scored: true, onNewCut: true });
+		const onDefaultCut = sureCells(reading(WIDE), [WIDE.proven], { scored: true, onNewCut: false });
+		// "(8 120)": the frozen model stays under its threshold, the second one serves it.
+		expect(onNewCut[0][1]).toEqual([false, false, true, true]);
+		expect(onDefaultCut[0][1]).toEqual([false, false, false, true]);
+		expect(onNewCut[0][0]).toEqual([false, true, true, true]);
+	});
+
+	it('leaves a cell no model serves and no sum proves', () => {
+		const [sure] = sureCells(reading(ACCOUNTS), [ACCOUNTS.proven], {
+			scored: true,
+			onNewCut: true
+		});
+		expect(sure[0]).toEqual([false, true, true, true, true]);
+		expect(sure[4]).toEqual([false, true, false, false, false]);
+	});
+
+	it('keeps to the sums when no confidence applies', () => {
+		expect(sureCells(reading(WIDE), [WIDE.proven], { scored: false, onNewCut: true })).toEqual([
+			WIDE.proven
+		]);
+	});
+});
+
+const at = (word: string, x: number, y: number) => ({ word, x, y });
+/** A balance whose last row is the sum of the three above it, in both columns. */
+const balance = (): File =>
+	new File(
+		[
+			pdfWithText([
+				at('Goodwill', 50, 700),
+				at('1200', 330, 700),
+				at('1100', 430, 700),
+				at('Property', 50, 680),
+				at('3400', 330, 680),
+				at('3250', 430, 680),
+				at('Inventories', 50, 660),
+				at('560', 335, 660),
+				at('610', 435, 660),
+				at('Total', 50, 640),
+				at('5160', 330, 640),
+				at('4960', 430, 640)
+			])
+		],
+		'table.pdf',
+		{ type: 'application/pdf' }
+	);
+
+describe('readTable with sure', () => {
+	it('lays the sure cells out like the pages, and moves no cell', async () => {
+		const file = balance();
+		const plain = await readTable(file);
+		const table = await readTable(file, { sure: true });
+		expect(table.pages).toEqual(plain.pages);
+		expect(table.sure?.map((rows) => rows.map((cells) => cells.length))).toEqual(
+			table.pages.map((rows) => rows.map((cells) => cells.length))
+		);
+		expect(table.sums).toBeUndefined();
+		expect(table.confidence).toBeUndefined();
+		expect(table.sure?.flat(2).some(Boolean)).toBe(true);
+	});
+
+	it('agrees with the sums and the confidence asked for beside it', async () => {
+		const file = balance();
+		const options = { figureEdges: true, pairedParentheses: true };
+		const table = await readTable(file, { ...options, sure: true, sums: true, confidence: true });
+		const proven = table.proven?.flat(2) ?? [];
+		const sure = table.sure?.flat(2) ?? [];
+		expect(proven.some(Boolean)).toBe(true);
+		proven.forEach((held, at) => {
+			if (held) expect(sure[at]).toBe(true);
+		});
+	});
+
+	it('keeps to the sums under numberEdges', async () => {
+		const file = balance();
+		const table = await readTable(file, { numberEdges: true, sure: true, sums: true });
+		expect(table.sure).toEqual(table.proven);
+	});
+});

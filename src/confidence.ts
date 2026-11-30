@@ -33,7 +33,7 @@ import type { Finding } from './table.js';
 export const CONFIDENT_ABOVE = 0.9891277595297994;
 
 /** What the frozen model reads of one cell. `null` where it cannot be computed. */
-interface Traits {
+export interface Traits {
 	items: number;
 	gapMin: number | null;
 	gapMax: number | null;
@@ -70,7 +70,7 @@ const INTERCEPT = -5.1875825643138365;
  * its weight, and the weight of its absence where an absence was ever seen.
  * A trait that never varied while learning carried no weight and is not here.
  */
-const MODEL: Record<keyof Traits, readonly [number, number, number, number?]> = {
+const MODEL: Weights<Traits> = {
 	items: [1.4867731201072514, 0.8531752048174105, -1.319063294899439],
 	gapMin: [1.614273519426434, 7.7354434250583, 2.291334057128206, -0.23803119128439895],
 	gapMax: [2.1559564813822476, 8.70849911324282, 2.512045306378635, -0.23803119128439895],
@@ -100,11 +100,19 @@ const MODEL: Record<keyof Traits, readonly [number, number, number, number?]> = 
 	leadingNote: [0.2437576308922458, 0.42934816672945086, -0.6316376366249625]
 };
 
-function confidenceOf(traits: Traits): number {
-	let score = INTERCEPT;
-	for (const name of Object.keys(MODEL) as (keyof Traits)[]) {
-		const [mean, spread, weight, absent = 0] = MODEL[name];
-		const value = traits[name];
+/** Per trait: the mean and spread it was standardised with, its weight, the weight of its absence. */
+export type Weights<T> = Record<keyof T, readonly [number, number, number, number?]>;
+
+/** The confidence a frozen logistic model gives the traits of one cell. */
+export function confidenceFrom<T extends object>(
+	intercept: number,
+	model: Weights<T>,
+	traits: T
+): number {
+	let score = intercept;
+	for (const name of Object.keys(model) as (keyof T)[]) {
+		const [mean, spread, weight, absent = 0] = model[name];
+		const value = traits[name] as number | null;
 		score += value === null ? absent : weight * ((value - mean) / spread);
 	}
 	// The model scores the FAULT; what is served is its complement.
@@ -136,7 +144,7 @@ function endOfNumber(tokens: string[], start: number): number {
  * three digits takes every group of exactly three that follows it. Two is the
  * sign of two columns that landed in one cell.
  */
-function countNumbers(cell: string): number {
+export function countNumbers(cell: string): number {
 	const tokens = cell.split(BLANKS).filter((token) => token !== '' && !UNIT_TOKENS.has(token));
 	let found = 0;
 	let at = 0;
@@ -156,7 +164,7 @@ const GROUPED_FIGURE = /^\d{1,3}(?:[ .,'\u2019]\d{3})*(?:[.,]\d+)?$/;
 const PLAIN_FIGURE = /^\d+(?:[.,]\d+)?$/;
 
 /** Whether a cell is exactly ONE number, its sign, brackets and unit set aside. */
-function isOneNumber(cell: string): boolean {
+export function isOneNumber(cell: string): boolean {
 	let text = cell.replace(/\s+/g, ' ').trim();
 	text = text.replace(TRAILING_UNIT, '').trimEnd().replace(LEADING_UNIT, '');
 	while (text.endsWith('*')) text = text.slice(0, -1);
@@ -170,7 +178,7 @@ function isOneNumber(cell: string): boolean {
 	return GROUPED_FIGURE.test(text) || PLAIN_FIGURE.test(text);
 }
 
-function median(values: number[]): number | null {
+export function median(values: number[]): number | null {
 	const sorted = [...values].sort((a, b) => a - b);
 	if (sorted.length === 0) return null;
 	const middle = Math.floor(sorted.length / 2);
@@ -188,13 +196,13 @@ const share = (value: number | null, of: number | null): number | null =>
 
 const least = (values: number[]): number | null => (values.length ? Math.min(...values) : null);
 const most = (values: number[]): number | null => (values.length ? Math.max(...values) : null);
-const count = (text: string, what: RegExp): number => (text.match(what) ?? []).length;
+export const count = (text: string, what: RegExp): number => (text.match(what) ?? []).length;
 
 const HAS_DIGIT = /\d/;
 const LEADING_NOTE = /^\d{1,2}\s+[-\u2212(]?\d/;
 
 /** What a reading hands over: the four fields of a `Table` this is computed from. */
-interface Reading {
+export interface Reading {
 	pages: string[][][];
 	boundaries: number[][];
 	findings: Finding[];
@@ -202,14 +210,13 @@ interface Reading {
 }
 
 /**
- * The confidence of every cell of a reading, laid out like `pages`.
+ * What the frozen model reads of every cell of a reading, laid out like `pages`.
  *
- * A number from 0 to 1 for a cell that carries a digit, `null` for every other
- * cell and wherever the model was never measured: a page that is not in points
- * (a paste, a CSV, a Word table), a page with no column, a column the cut
- * merged.
+ * `null` for a cell with no digit and wherever the model was never measured: a
+ * page that is not in points (a paste, a CSV, a Word table), a page with no
+ * column, a column the cut merged.
  */
-export function cellConfidence(reading: Reading): (number | null)[][][] {
+export function cellTraits(reading: Reading): (Traits | null)[][][] {
 	const { pages, boundaries, findings, document } = reading;
 	const aboutDocument = findings.filter((finding) => finding.page === undefined);
 	return pages.map((rows, at) => {
@@ -244,7 +251,7 @@ export function cellConfidence(reading: Reading): (number | null)[][][] {
 				const closes = count(cell, /\)/g);
 				const right = most(items.map((item) => item.x + item.width));
 				const width = widths[c] ?? null;
-				return confidenceOf({
+				return {
 					items: items.length,
 					gapMin: least(gaps),
 					gapMax: most(gaps),
@@ -275,8 +282,22 @@ export function cellConfidence(reading: Reading): (number | null)[][][] {
 					star: Number(cell.includes('*')),
 					percent: Number(cell.includes('%')),
 					leadingNote: Number(LEADING_NOTE.test(cell.trim()))
-				});
+				};
 			});
 		});
 	});
+}
+
+/**
+ * The confidence of every cell of a reading, laid out like `pages`.
+ *
+ * A number from 0 to 1 for a cell that carries a digit, `null` for every other
+ * cell and wherever the model was never measured: a page that is not in points
+ * (a paste, a CSV, a Word table), a page with no column, a column the cut
+ * merged.
+ */
+export function cellConfidence(reading: Reading): (number | null)[][][] {
+	return cellTraits(reading).map((rows) =>
+		rows.map((cells) => cells.map((traits) => traits && confidenceFrom(INTERCEPT, MODEL, traits)))
+	);
 }
