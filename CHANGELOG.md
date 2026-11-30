@@ -9,6 +9,8 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+## [2.0.29] - 2026-11-30
+
 ### Added
 
 - **`readTable(file, { sure: true })` says which figures need no second look,
