@@ -78,6 +78,12 @@ const INTERCEPT = 2.401803003780379;
 /**
  * The frozen second model: per trait, the mean and spread it was standardised
  * with, its weight, and the weight of its absence where an absence was seen.
+ *
+ * Learned by `npm run banc-confiance-coupe` of the truecopydev/corpus bench,
+ * arm `complement-texte`: the weights, the intercept and the threshold are
+ * those of its result file of 2026-11-29 on truecopy 2.0.28. The same bench
+ * reads `Table.sure` and counts the cells where it parts from its own
+ * instrument: none.
  */
 const MODEL: Weights<Traits & Around> = {
 	items: [1.5175754564650354, 1.0739784771280494, -0.4332600055139868],

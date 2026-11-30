@@ -521,7 +521,8 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 		table.proven = provenCells(pages, table.sums);
 	}
 	if (options.sure) {
-		table.sure = sureCells(table, provenCells(pages, table.sums ?? provenSums(pages)), {
+		const proven = table.proven ?? provenCells(pages, provenSums(pages));
+		table.sure = sureCells(table, proven, {
 			scored: !options.numberEdges,
 			onNewCut: Boolean(options.figureEdges && options.pairedParentheses)
 		});
