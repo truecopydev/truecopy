@@ -179,6 +179,12 @@ describe('anchoredPassage, on a blob that marks nothing', () => {
 });
 
 describe('missingFigures', () => {
+	it('tells two figures apart past the precision of a float', () => {
+		const value = '9007199254740992 et 9007199254740993';
+		expect(missingFigures('9007199254740992', value)).toEqual(['9007199254740993']);
+		expect(proofSpan('9007199254740992', value)).toBeNull();
+	});
+
 	it('says nothing when the source carries what the value announces', () => {
 		expect(missingFigures('hauteur maximale de 9 metres', '9 m')).toEqual([]);
 	});

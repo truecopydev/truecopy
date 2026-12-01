@@ -25,6 +25,15 @@ describe('a pattern travelling as data', () => {
  * nothing else: throwing would take the whole reading down with it.
  */
 describe('the guard on a pattern that cannot be trusted', () => {
+	it('rejects a nested quantifier written with braces, inside or out', () => {
+		for (const source of ['^(a{1,3})+$', '(a+){2,}', '(\\d{2}x+)+', '(a{2,})*']) {
+			expect(compilePattern({ source, flags: '' }), source).toBe(NEVER_MATCHES);
+		}
+		for (const source of ['(\\d{2}){3}', '(\\d{3})+', '^\\d{1,3}(?: \\d{3})*$']) {
+			expect(compilePattern({ source, flags: '' }), source).not.toBe(NEVER_MATCHES);
+		}
+	});
+
 	it('rejects a nested quantifier, which is how a tab is hung', () => {
 		expect(compilePattern({ source: '(a+)+$', flags: '' })).toBe(NEVER_MATCHES);
 		expect(compilePattern({ source: '(\\d*)*', flags: '' })).toBe(NEVER_MATCHES);

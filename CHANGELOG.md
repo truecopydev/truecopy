@@ -9,6 +9,11 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`missingFigures` and `proofSpan` compare figures exactly.** They keyed and compared figures as floats, so past 2^53 two different figures were one: `9007199254740992 et 9007199254740993` checked against a source carrying only the first came back with nothing missing. They now compare the exact decimal `readDecimal` gives.
+- **`compilePattern` refuses a nested quantifier written with braces.** `^(a{1,3})+$` and `(a+){2,}` passed both guards and could hang a reading on an almost matching text. A fixed count such as `(\d{2}){3}` has one way to match and is still allowed.
+
 ### Added
 
 - **`findNumbers` takes the decimal mark of the document.** A third, optional
