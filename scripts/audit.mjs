@@ -72,8 +72,18 @@ function auditReport() {
 
 /** The high and critical advisories of a report, one per identifier. */
 function seriousAdvisories(report) {
+	// npm answers a registry failure as JSON without the table: unknown is not safe.
+	if (
+		report.error ||
+		typeof report.vulnerabilities !== 'object' ||
+		report.vulnerabilities === null
+	) {
+		throw new Error(
+			`unreadable npm audit report (${report.error?.summary ?? 'no vulnerabilities table'})`
+		);
+	}
 	const found = new Map();
-	for (const [name, entry] of Object.entries(report.vulnerabilities ?? {})) {
+	for (const [name, entry] of Object.entries(report.vulnerabilities)) {
 		for (const via of entry.via ?? []) {
 			if (typeof via !== 'object' || !['high', 'critical'].includes(via.severity)) continue;
 			const id = /GHSA-[\w-]+/.exec(via.url ?? '')?.[0] ?? String(via.source);
@@ -96,7 +106,8 @@ async function hasFixedVersion(id) {
 	});
 	if (!response.ok) throw new Error(`HTTP ${response.status}`);
 	const advisory = await response.json();
-	return (advisory.vulnerabilities ?? []).some((entry) => entry.first_patched_version);
+	if (!Array.isArray(advisory.vulnerabilities)) throw new Error('no list of affected versions');
+	return advisory.vulnerabilities.some((entry) => entry.first_patched_version);
 }
 
 function isShipped(name) {
@@ -119,8 +130,14 @@ function isShipped(name) {
 
 /** Why an exception does not hold today, or `null` when it does. */
 async function refusal(advisory, exception, today) {
-	if (exception.reviewBefore < today) {
+	// "Before the 18th": on the 18th it is already late.
+	if (exception.reviewBefore <= today) {
 		return `${advisory.id}: the exception was to be reviewed before ${exception.reviewBefore}`;
+	}
+	// Written for one severity: an advisory raised above it is judged again.
+	const severity = exception.severity ?? 'high';
+	if (advisory.severity !== severity) {
+		return `${advisory.id}: now ${advisory.severity}, the exception written for ${severity} is to be reviewed`;
 	}
 	if (isShipped(exception.package)) {
 		return `${advisory.id}: ${exception.package} is in what a consumer installs, no exception covers that`;
