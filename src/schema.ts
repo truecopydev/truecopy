@@ -104,10 +104,18 @@ function outOfFormat(value: number, field: Field): boolean {
 	return field.maximum !== undefined && value > field.maximum;
 }
 
+/** A key value as one identity: `1` and `"1"` are the same key, and two
+ *  records keyed `{ value: "A" }` share one, not two references. */
+const keyIdentity = (value: unknown): string =>
+	typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value);
+
 /** What counts towards the minimum: the conforming records, or the distinct
- *  values they carry for the key field. */
+ *  values they carry for the key field - so that a foreign schema keyed by
+ *  text (`A`, `B`) counts two keys and not one `null`. */
 const conformingCount = (kept: object[], key?: string): number =>
-	key ? new Set(kept.map((record) => valueIn(record, key))).size : kept.length;
+	key
+		? new Set(kept.map((record) => keyIdentity((record as Record<string, unknown>)[key]))).size
+		: kept.length;
 
 /**
  * Does the record carry every required field, each within its format?

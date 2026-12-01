@@ -165,6 +165,36 @@ describe('a schema written somewhere else', () => {
 		).toMatchObject({ conforming: 1 });
 	});
 
+	it('counts text keys as the distinct values they are', () => {
+		const accepting: StandardSchema = {
+			'~standard': { version: 1, vendor: 'any', validate: () => ({}) }
+		};
+		expect(
+			validateWith(accepting, [{ id: 'A' }, { id: 'B' }], { minimumRecords: 2, key: 'id' })
+		).toBeNull();
+	});
+
+	it('counts one key for the same value written as a number and as text', () => {
+		const accepting: StandardSchema = {
+			'~standard': { version: 1, vendor: 'any', validate: () => ({}) }
+		};
+		expect(
+			validateWith(accepting, [{ id: 1 }, { id: '1' }], { minimumRecords: 2, key: 'id' })
+		).not.toBeNull();
+	});
+
+	it('counts one key for two records carrying the same object as key', () => {
+		const accepting: StandardSchema = {
+			'~standard': { version: 1, vendor: 'any', validate: () => ({}) }
+		};
+		expect(
+			validateWith(accepting, [{ id: { value: 'A' } }, { id: { value: 'A' } }], {
+				minimumRecords: 2,
+				key: 'id'
+			})
+		).not.toBeNull();
+	});
+
 	it('says so rather than quietly awaiting an asynchronous schema', () => {
 		// A reading runs inside a render path. Turning it async would spread
 		// through every caller for the sake of validators nobody writes that way.
