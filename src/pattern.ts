@@ -35,14 +35,16 @@ const LONGEST_REASONABLE_SOURCE = 1000;
 
 /**
  * The classic catastrophic shape: a quantified group whose body is itself
- * quantified, as in `(a+)+` or `(\d*)*`.
+ * quantified, as in `(a+)+` or `(\d*)*` - braces included, `(a{1,3})+` or
+ * `(a+){2,}`, which a guard on `+*` alone let through. A fixed count, `{2}`,
+ * inside or out, has one way to match and stays allowed.
  *
  * The first segment excludes `+*` so the quantifier character is matched only
  * by the explicit class and not also by the surrounding one - removing that
  * overlap keeps the exact same set of matches while making this guard itself
  * free of backtracking. A guard that can hang is not a guard.
  */
-const NESTED_QUANTIFIER = /\([^()+*]*[+*][^()]*\)\s*[+*]/;
+const NESTED_QUANTIFIER = /\((?:[^()+*{]|\{\d+\})*(?:[+*]|\{\d*,\d*\})[^()]*\)\s*(?:[+*]|\{\d+,\})/;
 
 /**
  * The other catastrophic shape: a quantified group of alternatives, as in

@@ -37,7 +37,7 @@
  */
 
 import { carriesNumber } from './cite.js';
-import { findNumbers, readNumber, type DecimalMark } from './notation.js';
+import { findNumbers, readDecimal, type DecimalMark } from './notation.js';
 
 /**
  * How the source separates its paragraphs, and how it marks their depth.
@@ -387,9 +387,11 @@ const forProse = (text: string): string =>
  * itself does not have to be proved twice.
  */
 function announced(value: string, options: FigureOptions): string[] {
-	const figures = new Map<number, string>();
+	/* Keyed by the exact decimal, never a float: past 2^53 two figures would
+	   share one key and the second would go unchecked. */
+	const figures = new Map<string, string>();
 	const keep = (raw: string): void => {
-		const read = readNumber(raw, options.decimal);
+		const read = readDecimal(raw, options.decimal);
 		/* Trimmed, because the token takes the blanks in front of its digits and
 		   the mask above leaves one more behind: what a caller prints beside a
 		   refusal should be the figure, not the gutter it was found in. */
@@ -416,9 +418,9 @@ function wordAt(text: string, word: string): number {
 
 /** The words this domain writes for one figure, compared by value and not by sign. */
 function wordsFor(figure: string, options: FigureOptions): string[] {
-	const sought = readNumber(figure, options.decimal);
+	const sought = readDecimal(figure, options.decimal);
 	return [...(options.spelled ?? [])]
-		.filter(([, spelled]) => readNumber(spelled, options.decimal) === sought)
+		.filter(([, spelled]) => readDecimal(spelled, options.decimal) === sought)
 		.map(([word]) => word);
 }
 
@@ -428,9 +430,9 @@ function firstReading(source: string, figure: string, options: FigureOptions): E
 	const keep = (span: Extent): void => {
 		if (best === null || span.end < best.end) best = span;
 	};
-	const sought = readNumber(figure, options.decimal);
+	const sought = readDecimal(figure, options.decimal);
 	for (const found of findNumbers(forProse(source))) {
-		if (readNumber(found.raw, options.decimal) === sought) {
+		if (readDecimal(found.raw, options.decimal) === sought) {
 			/*
 			 * THE TOKEN IS WIDER THAN THE FIGURE, DELIBERATELY, and a span must not
 			 * inherit that. `findNumbers` takes what sits in FRONT of the digits -
