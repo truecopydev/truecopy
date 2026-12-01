@@ -11,11 +11,13 @@ release PR is what stamps them.
 
 ### Fixed
 
+- **`readTable(file, { confidence: true })` reads a dense page.** The edges of each page were taken with `Math.min(...)` over every item, which throws a `RangeError` past about a hundred thousand items, and ran even on pages that only receive `null`. Each item's column is also found once per row instead of once per cell, which was quadratic on wide tables. No confidence value changes.
 - **`missingFigures` and `proofSpan` compare figures exactly.** They keyed and compared figures as floats, so past 2^53 two different figures were one: `9007199254740992 et 9007199254740993` checked against a source carrying only the first came back with nothing missing. They now compare the exact decimal `readDecimal` gives.
 - **`compilePattern` refuses a nested quantifier written with braces.** `^(a{1,3})+$` and `(a+){2,}` passed both guards and could hang a reading on an almost matching text. A fixed count such as `(\d{2}){3}` has one way to match and is still allowed.
 
 ### Added
 
+- **`CONFIDENT_ABOVE` is exported from `truecopy/table`,** the entry `readTable` comes from, as well as from the root.
 - **`findNumbers` takes the decimal mark of the document.** A third, optional
   argument, read as `readNumber` reads it: `findNumbers(line, 2, decimalMarkOf(text))`.
 

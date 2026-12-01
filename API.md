@@ -194,6 +194,7 @@ truecopy/layout
   value  splitLeadingFigures
 
 truecopy/table
+  value  CONFIDENT_ABOVE
   type   Doubt
   type   Finding
   value  readTable

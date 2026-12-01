@@ -227,13 +227,16 @@ export function cellTraits(reading: Reading): (Traits | null)[][][] {
 			...aboutDocument
 		];
 		const unmeasured = (page.unit ?? 'points') !== 'points' || cut.length === 0;
+		if (unmeasured) return rows.map((cells) => cells.map(() => null));
 		const all = page.rows.flatMap((row) => row.items);
 		const gapMedian = median(page.rows.flatMap((row) => gapsOf(row.items)).filter((g) => g > 0));
 		const heightMedian = median(all.flatMap((item) => item.height ?? []));
+		// A reduce and not a spread: a dense page holds more items than a call
+		// takes arguments, and the spread threw a RangeError.
 		const edges = [
-			Math.min(...all.map((item) => item.x)),
+			all.reduce((low, item) => Math.min(low, item.x), Infinity),
 			...cut,
-			Math.max(...all.map((item) => item.x + item.width))
+			all.reduce((high, item) => Math.max(high, item.x + item.width), -Infinity)
 		];
 		const widths = edges.slice(1).map((edge, k) => edge - edges[k]);
 		const widthMedian = median(widths.filter((width) => width > 0));
@@ -242,9 +245,17 @@ export function cellTraits(reading: Reading): (Traits | null)[][][] {
 
 		return rows.map((cells, r) => {
 			const filled = cells.filter((cell) => cell.trim() !== '').length;
+			// Each item's column once per row, not once per cell of the row.
+			const byColumn = new Map<number, PositionedItem[]>();
+			for (const item of page.rows[r].items) {
+				const c = columnAt(item.x, cut);
+				const column = byColumn.get(c);
+				if (column) column.push(item);
+				else byColumn.set(c, [item]);
+			}
 			return cells.map((cell, c) => {
-				if (!HAS_DIGIT.test(cell) || unmeasured || marked('merged-column', c)) return null;
-				const items = page.rows[r].items.filter((item) => columnAt(item.x, cut) === c);
+				if (!HAS_DIGIT.test(cell) || marked('merged-column', c)) return null;
+				const items = byColumn.get(c) ?? [];
 				const gaps = gapsOf(items);
 				const heights = items.flatMap((item) => item.height ?? []);
 				const opens = count(cell, /\(/g);

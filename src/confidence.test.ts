@@ -151,6 +151,23 @@ describe('cellConfidence', () => {
 		expect(silent[0].flat().every((value) => value === null)).toBe(true);
 	});
 
+	it('reads a page denser than a call takes arguments', () => {
+		const items = Array.from({ length: 200_000 }, (_, k) => ({
+			text: '1',
+			x: 10 + (k % 300),
+			y: 0,
+			width: 1,
+			height: 10
+		}));
+		const dense = reading({ cut: [150], rows: [items], cells: [['1', '1']], findings: [] });
+		expect(() => cellConfidence(dense)).not.toThrow();
+	});
+
+	it('is served from the entry readTable comes from', async () => {
+		const table = await import('./table.js');
+		expect(table.CONFIDENT_ABOVE).toBe(CONFIDENT_ABOVE);
+	});
+
 	it('says nothing on a page the cut found no column on', () => {
 		const silent = cellConfidence(
 			reading({ ...BARE, cut: [], cells: [['12 34 5'], ['6'], ['4'], ['7']] })
