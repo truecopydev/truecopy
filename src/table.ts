@@ -28,6 +28,9 @@ import { boundariesFromRecurrence, cellsOf, gapFor, splitLeadingFigures } from '
 import { columnCount, profileColumns } from './columns.js';
 import { decimalMarkOf, findNumbers, type DecimalMark } from './notation.js';
 import { cellConfidence } from './confidence.js';
+
+/** The threshold `Table.confidence` is judged against, from the same entry as `readTable`. */
+export { CONFIDENT_ABOVE } from './confidence.js';
 import { provenCells, provenSums, type Sum } from './sums.js';
 import { sureCells } from './sure.js';
 
