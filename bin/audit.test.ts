@@ -96,6 +96,14 @@ describe('the audit', () => {
 		expect(out).toContain('registry down');
 	});
 
+	it('judges the same advisory on each package it reaches', () => {
+		const both = { ...advisory('GHSA-fc5q-39xc-vjpf', 'other-tool'), ...PICOMATCH };
+		const { out, code } = audit(both);
+		expect(code).toBe(1);
+		expect(out).toContain('FAIL high GHSA-fc5q-39xc-vjpf (other-tool)');
+		expect(out).toContain('excepted GHSA-fc5q-39xc-vjpf (picomatch)');
+	});
+
 	it('fails when the advisory database cannot be read', () => {
 		const { out, code } = audit(PICOMATCH, { fixed: 'unreadable' });
 		expect(code).toBe(1);
