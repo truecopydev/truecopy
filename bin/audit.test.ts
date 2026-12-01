@@ -21,10 +21,10 @@ const PICOMATCH = advisory('GHSA-fc5q-39xc-vjpf', 'picomatch');
 
 function audit(
 	vulnerabilities: object,
-	{ today = '2026-11-18', fixed = '', shipped = '' } = {}
+	{ today = '2026-11-18', fixed = '', shipped = '', raw = undefined as object | undefined } = {}
 ): { out: string; code: number } {
 	const report = join(mkdtempSync(join(tmpdir(), 'truecopy-audit-')), 'report.json');
-	writeFileSync(report, JSON.stringify({ vulnerabilities }));
+	writeFileSync(report, JSON.stringify(raw ?? { vulnerabilities }));
 	const args = ['--report', report, '--today', today, '--fixed', fixed, '--shipped', shipped];
 	try {
 		const out = execFileSync(process.execPath, ['scripts/audit.mjs', ...args], {
@@ -73,6 +73,27 @@ describe('the audit', () => {
 		const { out, code } = audit(PICOMATCH, { shipped: 'picomatch' });
 		expect(code).toBe(1);
 		expect(out).toContain('is in what a consumer installs');
+	});
+
+	it('drops the exception on its review day itself', () => {
+		const { out, code } = audit(PICOMATCH, { today: '2026-12-18' });
+		expect(code).toBe(1);
+		expect(out).toContain('was to be reviewed before 2026-12-18');
+	});
+
+	it('judges again an advisory raised above the severity it was excepted for', () => {
+		const { out, code } = audit(advisory('GHSA-fc5q-39xc-vjpf', 'picomatch', 'critical'));
+		expect(code).toBe(1);
+		expect(out).toContain('now critical');
+	});
+
+	it('fails on an npm report that carries no vulnerabilities table', () => {
+		const { out, code } = audit(
+			{},
+			{ raw: { error: { code: 'ENOAUDIT', summary: 'registry down' } } }
+		);
+		expect(code).toBe(1);
+		expect(out).toContain('registry down');
 	});
 
 	it('fails when the advisory database cannot be read', () => {
