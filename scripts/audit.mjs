@@ -62,7 +62,8 @@ function auditReport() {
 	const given = flag('report');
 	if (given !== null) return readFileSync(given, 'utf8');
 	try {
-		return npm(['audit', '--json']);
+		// The whole tree whatever the npm config says: dev tools are what this covers.
+		return npm(['audit', '--json', '--include=dev']);
 	} catch (error) {
 		// npm audit exits 1 as soon as it finds anything: its output is still the report.
 		if (error.stdout) return error.stdout;
@@ -87,7 +88,8 @@ function seriousAdvisories(report) {
 		for (const via of entry.via ?? []) {
 			if (typeof via !== 'object' || !['high', 'critical'].includes(via.severity)) continue;
 			const id = /GHSA-[\w-]+/.exec(via.url ?? '')?.[0] ?? String(via.source);
-			found.set(id, { id, package: name, title: via.title, severity: via.severity });
+			// Per advisory AND package: one package's exception never hides another.
+			found.set(`${id} ${name}`, { id, package: name, title: via.title, severity: via.severity });
 		}
 	}
 	return [...found.values()];
@@ -99,6 +101,7 @@ async function hasFixedVersion(id) {
 	if (given !== null) return given.split(',').includes(id);
 	const token = process.env.GITHUB_TOKEN;
 	const response = await fetch(`https://api.github.com/advisories/${id}`, {
+		signal: globalThis.AbortSignal.timeout(15_000),
 		headers: {
 			accept: 'application/vnd.github+json',
 			...(token ? { authorization: `Bearer ${token}` } : {})
@@ -121,7 +124,10 @@ function isShipped(name) {
 		listed = error.stdout;
 	}
 	try {
-		return Object.keys(JSON.parse(listed).dependencies ?? {}).length > 0;
+		const tree = JSON.parse(listed);
+		// An error answered as JSON proves nothing absent.
+		if (tree.error) return true;
+		return Object.keys(tree.dependencies ?? {}).length > 0;
 	} catch {
 		// No readable answer: then nothing is proven absent.
 		return true;
