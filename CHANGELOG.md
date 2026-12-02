@@ -9,6 +9,8 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+## [2.0.30] - 2026-12-02
+
 ### Changed
 
 - **`readTable(file, { sure: true })` vouches for no cell of a page that prints two tables side by side.** When a column sets an amount against a label twice or more (`951 471 AMERICAN WATER WORKS`), each row read carries a line of both tables: the figures are read right and sit in the wrong line, which neither a sum nor a confidence model sees. `sure` is now `false` throughout such a page. Set on tables of annual reports, where it silences 4 pages out of 4 386, then judged on 200 pieces of fund inventories: the wrong cells served fall from 2 501 to 2, and the cells served from 24 144 at 89.64 % right to 7 397 at 99.97 %. On the annual reports kept for measure, 1 page out of 726 falls silent and the share served goes from 96.77 % to 96.71 %. `proven`, `confidence` and the reading itself are not touched.
