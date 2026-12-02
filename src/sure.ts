@@ -184,8 +184,9 @@ const THREE_LETTERS = /[a-zA-Z\u00c0-\u024f]{3}/;
 const NUMBER_THEN_LABEL = /^\(?[+\-\u2212]?([\d\s.,'\u2019]*\d)\)?\s+[a-zA-Z\u00c0-\u024f]{3}/;
 /**
  * A number written as an amount: thousands set apart, or two decimals and
- * more. Narrower than the grouped figure of the sums on purpose: "2024", "31"
- * and "12" open a date, a year or a note far more often than a line.
+ * more. Narrower than `GROUPED` of sums.ts and `GROUPED_FIGURE` of
+ * confidence.ts on purpose, and not to be merged with them: "2024", "31" and
+ * "12" open a date, a year or a note far more often than a line.
  */
 const SET_APART = /^\d{1,3}(?:[\s.,'\u2019]\d{3})+(?:[.,]\d+)?$/;
 const TWO_DECIMALS = /^\d+[.,]\d{2,}$/;
