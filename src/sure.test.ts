@@ -243,6 +243,12 @@ describe('holdsTwoLines', () => {
 		).toBe(true);
 		expect(
 			holdsTwoLines([
+				['951\u2019471 NESTLE SA-REG', 'CHF'],
+				["12'300 ROCHE HOLDING", 'CHF']
+			])
+		).toBe(true);
+		expect(
+			holdsTwoLines([
 				['9,000,000.00 ALIBABA GROUP 0% 25', 'USD'],
 				['1.50 Legrand', 'EUR']
 			])

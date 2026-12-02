@@ -181,14 +181,18 @@ const THREE_LETTERS = /[a-zA-Z\u00c0-\u024f]{3}/;
  * A cell that opens on an amount and goes on with a label:
  * "951 471 AMERICAN WATER WORKS", "20.000,00 MIKRON HOLDING".
  */
-const NUMBER_THEN_LABEL = /^\(?[+\-\u2212]?([\d\s.,']*\d)\)?\s+[a-zA-Z\u00c0-\u024f]{3}/;
-/** A number written as an amount: thousands set apart, or two decimals and more. */
-const GROUPED = /^\d{1,3}(?:[\s.,']\d{3})+(?:[.,]\d+)?$/;
-const DECIMAL = /^\d+[.,]\d{2,}$/;
+const NUMBER_THEN_LABEL = /^\(?[+\-\u2212]?([\d\s.,'\u2019]*\d)\)?\s+[a-zA-Z\u00c0-\u024f]{3}/;
+/**
+ * A number written as an amount: thousands set apart, or two decimals and
+ * more. Narrower than the grouped figure of the sums on purpose: "2024", "31"
+ * and "12" open a date, a year or a note far more often than a line.
+ */
+const SET_APART = /^\d{1,3}(?:[\s.,'\u2019]\d{3})+(?:[.,]\d+)?$/;
+const TWO_DECIMALS = /^\d+[.,]\d{2,}$/;
 
 const opensOnAmount = (cell: string): boolean => {
 	const number = NUMBER_THEN_LABEL.exec(cell)?.[1];
-	return number !== undefined && (GROUPED.test(number) || DECIMAL.test(number));
+	return number !== undefined && (SET_APART.test(number) || TWO_DECIMALS.test(number));
 };
 /**
  * That many such cells in one column and the page is read as two lines a row.
