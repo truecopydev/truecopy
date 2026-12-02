@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Document, PositionedItem } from './document.js';
-import { addedConfidence, sureCells } from './sure.js';
+import { addedConfidence, holdsTwoLines, sureCells } from './sure.js';
 import { readTable, type Finding } from './table.js';
 import { pdfWithText } from './kit.js';
 
@@ -199,6 +199,122 @@ describe('sureCells', () => {
 		expect(sureCells(reading(WIDE), [WIDE.proven], { scored: false, onNewCut: true })).toEqual([
 			WIDE.proven
 		]);
+	});
+});
+
+/** Two portfolio tables printed side by side: each row read carries a line of both. */
+const SIDE_BY_SIDE: Case = {
+	cut: [200, 240, 300, 340, 440],
+	cells: [
+		[
+			'240.000,00 ABC ARBITRAGE',
+			'EUR',
+			'1.243.200,00',
+			'0,74',
+			'450.000,00 TESMEC SPA',
+			'194.625,00'
+		],
+		[
+			'115.000,00 ALANTRA PARTNERS',
+			'EUR',
+			'1.167.250,00',
+			'0,69',
+			'23.000,00 WASHTEC AG',
+			'890.100,00'
+		],
+		['Total', '', '2.410.450,00', '1,43', '', '1.084.725,00']
+	],
+	proven: [
+		[false, false, true, true, false, true],
+		[false, false, true, true, false, true],
+		[false, false, true, true, false, true]
+	],
+	expected: []
+};
+
+describe('holdsTwoLines', () => {
+	it('sees a column that sets an amount against a label, row after row', () => {
+		expect(holdsTwoLines(SIDE_BY_SIDE.cells)).toBe(true);
+		expect(
+			holdsTwoLines([
+				['9 000 AIRTAC INTERNATIONAL', 'TWD'],
+				['(62 895) FPT CORP', 'VND']
+			])
+		).toBe(true);
+		expect(
+			holdsTwoLines([
+				['951\u2019471 NESTLE SA-REG', 'CHF'],
+				["12'300 ROCHE HOLDING", 'CHF']
+			])
+		).toBe(true);
+		expect(
+			holdsTwoLines([
+				['9,000,000.00 ALIBABA GROUP 0% 25', 'USD'],
+				['1.50 Legrand', 'EUR']
+			])
+		).toBe(true);
+	});
+
+	it('lets one sentence open on a figure', () => {
+		expect(
+			holdsTwoLines([
+				['Capital', '47 651 459 actions au 31 decembre'],
+				['Reserves', '1 200']
+			])
+		).toBe(false);
+	});
+
+	it('counts by column, not by page', () => {
+		expect(
+			holdsTwoLines([
+				['1 000 euros', '', '12'],
+				['', '2 229 millions', '14']
+			])
+		).toBe(false);
+	});
+
+	it('reads a date, a year, a note or a count as no amount', () => {
+		expect(
+			holdsTwoLines([
+				['31 December 2024', '2024 restated'],
+				['1 January 2024', '2023 restated'],
+				['12 months ended', '5 years'],
+				['Note 12 Trade receivables', '250 shares']
+			])
+		).toBe(false);
+	});
+});
+
+describe('sureCells on a page whose rows hold two lines', () => {
+	it('vouches for no cell, proven or served', () => {
+		const [sure] = sureCells(reading(SIDE_BY_SIDE), [SIDE_BY_SIDE.proven], {
+			scored: true,
+			onNewCut: true
+		});
+		expect(sure.flat()).toEqual(new Array(18).fill(false));
+	});
+
+	it('vouches for no cell when only the sums apply', () => {
+		const [sure] = sureCells(reading(SIDE_BY_SIDE), [SIDE_BY_SIDE.proven], {
+			scored: false,
+			onNewCut: false
+		});
+		expect(sure.flat()).toEqual(new Array(18).fill(false));
+	});
+
+	it('leaves the other pages of the reading as they were', () => {
+		const both = reading(WIDE);
+		const glued = reading(SIDE_BY_SIDE);
+		both.pages.push(glued.pages[0]);
+		both.boundaries.push(glued.boundaries[0]);
+		both.document.pages.push(glued.document.pages[0]);
+		const alone = sureCells(reading(WIDE), [WIDE.proven], { scored: true, onNewCut: true });
+		const sure = sureCells(both, [WIDE.proven, SIDE_BY_SIDE.proven], {
+			scored: true,
+			onNewCut: true
+		});
+		expect(sure[0]).toEqual(alone[0]);
+		expect(sure[1].flat().some(Boolean)).toBe(false);
 	});
 });
 

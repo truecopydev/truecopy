@@ -170,7 +170,9 @@ export interface Table {
 	 *
 	 * `sure[i][j][k]` is true when a sum printed on the page proves
 	 * `pages[i][j][k]`, or when a confidence model serves it. `false` is not an
-	 * error found, it is a cell nobody vouched for: the one to check.
+	 * error found, it is a cell nobody vouched for: the one to check. A page
+	 * whose rows hold two lines each (two tables printed side by side) is
+	 * `false` throughout.
 	 */
 	sure?: boolean[][][];
 }
@@ -454,6 +456,12 @@ export interface TableOptions extends OpenOptions {
 	 * cut, from the same geometry plus the text of the neighbouring cells, and
 	 * only ever adds a cell. With `numberEdges` no confidence applies, so only
 	 * a sum makes a cell sure.
+	 *
+	 * A page where a column sets an amount against a label twice or more
+	 * ("951 471 AMERICAN WATER WORKS") has no sure cell at all: it prints two
+	 * tables side by side, each row read carries a line of both, and a figure
+	 * read right in the wrong line is what neither a sum nor a model sees.
+	 * `proven` and `confidence` are not touched.
 	 */
 	sure?: boolean;
 }
