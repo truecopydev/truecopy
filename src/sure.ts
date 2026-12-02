@@ -16,6 +16,11 @@
  *
  * It was measured with both options on and claims nothing without them: under
  * any other cut it stays silent, and a sure cell is a proven or confident one.
+ *
+ * One page nothing vouches for: the one whose rows hold two lines. A report
+ * that prints two tables side by side, the quantity set against the name,
+ * reads as rows that each carry a line of both. Every figure there is read
+ * right and sits in the wrong line, which no sum and no model sees.
  */
 
 import {
@@ -172,6 +177,38 @@ const HAS_LETTER = /[a-zA-Z\u00c0-\u024f]/;
 const ENDS_ON_DIGIT = /\d$/;
 const THREE_LETTERS = /[a-zA-Z\u00c0-\u024f]{3}/;
 
+/**
+ * A cell that opens on an amount and goes on with a label:
+ * "951 471 AMERICAN WATER WORKS", "20.000,00 MIKRON HOLDING".
+ */
+const NUMBER_THEN_LABEL = /^\(?[+\-\u2212]?([\d\s.,']*\d)\)?\s+[a-zA-Z\u00c0-\u024f]{3}/;
+/** A number written as an amount: thousands set apart, or two decimals and more. */
+const GROUPED = /^\d{1,3}(?:[\s.,']\d{3})+(?:[.,]\d+)?$/;
+const DECIMAL = /^\d+[.,]\d{2,}$/;
+
+const opensOnAmount = (cell: string): boolean => {
+	const number = NUMBER_THEN_LABEL.exec(cell)?.[1];
+	return number !== undefined && (GROUPED.test(number) || DECIMAL.test(number));
+};
+/**
+ * That many such cells in one column and the page is read as two lines a row.
+ *
+ * One is a sentence that happens to open on a figure. Two in the same column
+ * is a layout: on the tables the second model learned on, the rule silences 4
+ * pages out of 4 386 and 81 served cells out of 126 783.
+ */
+const GLUED_CELLS = 2;
+
+/** Whether the rows of a page hold two lines each: an amount set against a label, down a column. */
+export function holdsTwoLines(cells: string[][]): boolean {
+	const glued = new Map<number, number>();
+	for (const row of cells)
+		row.forEach((cell, c) => {
+			if (opensOnAmount(cell.trim())) glued.set(c, (glued.get(c) ?? 0) + 1);
+		});
+	return [...glued.values()].some((inColumn) => inColumn >= GLUED_CELLS);
+}
+
 const part = (some: number, of: number): number | null => (of ? some / of : null);
 const share = (cells: string[], test: (cell: string) => boolean): number | null =>
 	part(cells.filter(test).length, cells.length);
@@ -299,13 +336,21 @@ export function addedConfidence(reading: Reading, proven: boolean[][][]): (numbe
  * `pages`: proven by a sum, served by the frozen model, or, when `onNewCut`
  * says the reading was cut with `figureEdges` and `pairedParentheses`, served
  * by the second model. `scored` is false when no confidence applies at all.
+ * A page whose rows hold two lines has no sure cell, whoever vouched for it.
  */
 export function sureCells(
 	reading: Reading,
 	proven: boolean[][][],
 	{ scored, onNewCut }: { scored: boolean; onNewCut: boolean }
 ): boolean[][][] {
-	if (!scored) return proven;
+	const vouched = scored ? served(reading, proven, onNewCut) : proven;
+	return vouched.map((rows, p) =>
+		holdsTwoLines(reading.pages[p]) ? rows.map((cells) => cells.map(() => false)) : rows
+	);
+}
+
+/** The cells a sum proves or a model serves, laid out like `pages`. */
+function served(reading: Reading, proven: boolean[][][], onNewCut: boolean): boolean[][][] {
 	const frozen = cellConfidence(reading);
 	const added = onNewCut ? addedConfidence(reading, proven) : null;
 	return proven.map((rows, p) =>
