@@ -541,7 +541,8 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 			options.pairedParentheses ?? false
 		);
 		const cells = options.numberEdges ? splitLeadingFigures(welded) : welded;
-		if (options.numberEdges && options.sure) weldedPages.push(welded);
+		// Kept for `sure` under `numberEdges`: a reference to the rows, no copy.
+		weldedPages.push(welded);
 		boundaries.push(cut);
 		pages.push(cells);
 		findings.push(...complainAbout(page, cells, cut, mark));
