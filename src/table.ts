@@ -32,7 +32,7 @@ import { cellConfidence } from './confidence.js';
 /** The threshold `Table.confidence` is judged against, from the same entry as `readTable`. */
 export { CONFIDENT_ABOVE } from './confidence.js';
 import { provenCells, provenSums, type Sum } from './sums.js';
-import { sureCells } from './sure.js';
+import { sureCells, sureCellsAcrossSplit } from './sure.js';
 import { unfolded, type Unfolding } from './side-by-side.js';
 
 /**
@@ -464,13 +464,16 @@ export interface TableOptions extends OpenOptions {
 	 * the first. The cut those options make holds cells the first model never
 	 * learned on: read right, and not served. The second one learned on that
 	 * cut, from the same geometry plus the text of the neighbouring cells, and
-	 * only ever adds a cell. With `numberEdges` no confidence applies, so only
-	 * a sum makes a cell sure.
+	 * only ever adds a cell. With `numberEdges` a cell the split left whole keeps
+	 * the answer it has without it, and only a sum vouches for the two halves
+	 * of a split cell.
 	 *
 	 * A page where a column sets an amount against a label twice or more
 	 * ("951 471 AMERICAN WATER WORKS") has no sure cell at all: it prints two
 	 * tables side by side, each row read carries a line of both, and a figure
-	 * read right in the wrong line is what neither a sum nor a model sees.
+	 * read right in the wrong line is what neither a sum nor a model sees. Once
+	 * `sideBySide` has unfolded the page and `numberEdges` parted the amount
+	 * from the label, the page is judged on what is left.
 	 * `proven` and `confidence` are not touched.
 	 */
 	sure?: boolean;
@@ -512,6 +515,7 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 	const findings: Finding[] = [];
 	const boundaries: number[][] = [];
 	const columnsPerPage: number[] = [];
+	const weldedPages: string[][][] = [];
 
 	const cutPages = document.pages.map((page) =>
 		options.sideBySide ? unfolded(page) : { page, unfolding: null }
@@ -537,6 +541,7 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 			options.pairedParentheses ?? false
 		);
 		const cells = options.numberEdges ? splitLeadingFigures(welded) : welded;
+		weldedPages.push(welded);
 		boundaries.push(cut);
 		pages.push(cells);
 		findings.push(...complainAbout(page, cells, cut, mark));
@@ -563,11 +568,30 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 		table.proven = provenCells(pages, table.sums);
 	}
 	if (options.sure) {
-		const proven = table.proven ?? provenCells(pages, provenSums(pages));
-		table.sure = sureCells(table, proven, {
-			scored: !options.numberEdges,
-			onNewCut: Boolean(options.figureEdges && options.pairedParentheses)
-		});
+		const unfolded = cutPages.map(({ unfolding }) => unfolding !== null);
+		table.sure = sureOf(table, options, options.numberEdges ? { weldedPages, unfolded } : null);
 	}
 	return table;
+}
+
+/**
+ * `Table.sure` of a reading. `split` carries the pages as they were before
+ * `numberEdges` parted their cells, and which ones `sideBySide` unfolded.
+ */
+function sureOf(
+	table: Table,
+	options: TableOptions,
+	split: { weldedPages: string[][][]; unfolded: boolean[] } | null
+): boolean[][][] {
+	const { pages } = table;
+	const proven = table.proven ?? provenCells(pages, provenSums(pages));
+	const onNewCut = Boolean(options.figureEdges && options.pairedParentheses);
+	if (split === null) return sureCells(table, proven, { onNewCut });
+	const welded = split.weldedPages;
+	// The models read `proven` as a trait of the cut they learned on: the sums of the pages before the split.
+	return sureCellsAcrossSplit(
+		{ ...table, pages: welded, proven: provenCells(welded, provenSums(welded)) },
+		{ pages, proven, unfolded: split.unfolded },
+		onNewCut
+	);
 }

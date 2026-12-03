@@ -111,6 +111,8 @@ Three fields decide how you write the rest, and each has a wrong first instinct:
   for a figure a sum proves or a confidence model serves. It needs neither
   `sums` nor `confidence`. With `figureEdges` and `pairedParentheses` both on,
   a second model learned on that cut adds the cells the first one leaves.
+  With `numberEdges`, a cell the split left whole keeps its answer, and only
+  a sum vouches for the two halves of a split cell.
   Act on a `true`, send a `false` to a second look: `false` is not an error
   found, only a figure nobody vouched for.
 - **`sums: true`, on accounts tables.** A total printed under its terms, or to
