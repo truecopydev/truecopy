@@ -91,6 +91,8 @@ const TOOLS_TTL_MS = 3_600_000;
 /** Rows returned in one call, and the ceiling a caller may raise it to. A
  *  document has no bound and a context window does. */
 const DEFAULT_ROWS = 200;
+/** One verify_values call checks at most this many values: each one walks every row. */
+const MAXIMUM_VALUES = 1000;
 const MAXIMUM_ROWS = 2000;
 
 const PATH_FIELD = {
@@ -510,6 +512,7 @@ export const TOOLS = [
 				values: {
 					type: 'array',
 					minItems: 1,
+					maxItems: MAXIMUM_VALUES,
 					description: 'The values the other reader returned.',
 					items: {
 						type: 'object',
@@ -1153,6 +1156,12 @@ async function runVerifyValues(
 	const given = args.values;
 	if (path === null || !Array.isArray(given) || given.length === 0) {
 		return { text: 'verify_values needs a path and a values array.', failed: true };
+	}
+	if (given.length > MAXIMUM_VALUES) {
+		return {
+			text: `verify_values checks at most ${MAXIMUM_VALUES} values per call.`,
+			failed: true
+		};
 	}
 	const claims = given.map(claimedAt).filter((claim): claim is ClaimedValue => claim !== null);
 	if (claims.length !== given.length) {

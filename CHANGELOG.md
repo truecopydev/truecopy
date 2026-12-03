@@ -9,6 +9,11 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`verifyValues` no longer confirms an empty value.** A claim of `""` under a label was looked up as words, found with the label alone, and answered `confirmed` on a row that prints no value. It now answers `not-found`.
+- **`verify_values` checks at most 1,000 values per call.** Each value walks every row of the reading; an unbounded array let one call hold the server. The schema says so (`maxItems`), and a longer call is refused with that number.
+
 ### Changed
 
 - **`sure` answers under `numberEdges` too.** Until now a reading split by `numberEdges` kept to the sums: no confidence model applied, and a fund inventory read with its quantities parted from the names had almost no sure figure. The split parts a quantity from its name and touches nothing else, so a cell it left whole now keeps the answer it has without `numberEdges`; the two halves of a split cell are cells no model learned on, and only a sum vouches for them. A page that sets an amount against a label twice in a column still has no sure cell, except the one `sideBySide` unfolded, which is judged on what is left once the split has parted that amount. On 200 pieces of fund inventories read with `sideBySide`, `numberEdges`, `figureEdges` and `pairedParentheses`, `sure` serves 11,317 figures where it served 2,394, and none of them is wrong. On 5,112 pages of annual reports, 25 hold a split column: `sure` answers the same on every other page, and on those 25 it serves 739 figures against 789 without `numberEdges`. No reading moves, and `sure` without `numberEdges` is unchanged.

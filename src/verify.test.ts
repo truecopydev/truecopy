@@ -414,6 +414,8 @@ describe('verifyValues', () => {
 			{ label: 'Total', value: 'liabilities' },
 			{ value: '-' }
 		]);
+		const [empty] = verifyValues(reading(ACCOUNTS, ALL_SURE), [{ label: 'Total', value: ' ' }]);
+		expect(empty).toEqual({ standing: 'not-found', labelled: false });
 		expect(named).toEqual({ standing: 'confirmed', labelled: false, page: 1, row: 3 });
 		expect(labelled).toEqual({ standing: 'confirmed', labelled: true, page: 1, row: 3 });
 		expect(absent).toEqual({ standing: 'not-found', labelled: false });

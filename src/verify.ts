@@ -410,6 +410,9 @@ function checkFigure(claim: ClaimedValue, sought: string, lookup: Lookup): Check
  * the ones claimed is every other row of the document.
  */
 function checkWords(claim: ClaimedValue, lookup: Lookup): CheckedValue {
+	// An empty value claims nothing: found under its label alone, it would read
+	// as a confirmed value on a row that prints none.
+	if (String(claim.value).trim() === '') return { standing: 'not-found', labelled: false };
 	const scope = lookup.lines.filter((line) => claim.page === undefined || line.page === claim.page);
 	const sought = `${claim.label ?? ''} ${String(claim.value)}`;
 	const line = scope.find((candidate) => carriesText(candidate.cells.join(' '), sought));

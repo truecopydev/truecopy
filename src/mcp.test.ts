@@ -420,6 +420,8 @@ describe('verify_values', () => {
 		expect(await refusedCall({ values: [{ value: 1 }] })).toBe(true);
 		expect(await refusedCall({ path: '/a.csv' })).toBe(true);
 		expect(await refusedCall({ path: '/a.csv', values: [] })).toBe(true);
+		const many = Array.from({ length: 1001 }, () => ({ value: 1 }));
+		expect(await refusedCall({ path: '/a.csv', values: many })).toBe(true);
 		for (const value of [null, { value: true }, { value: 1, label: 2 }, { value: 1, page: 0 }]) {
 			const result = await verified({ values: [value] });
 			expect(result.isError).toBe(true);
