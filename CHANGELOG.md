@@ -9,6 +9,8 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+## [2.0.31] - 2026-12-03
+
 ### Added
 
 - **`readTable(file, { sideBySide: true })` reads a page that prints two tables side by side as one table.** A fund inventory runs down the left half of the page and carries on down the right half under the same header: read across, each row welds a line of one table to a line of the other, every figure read right and filed under the wrong holding. With the option, a page whose header comes back on its own row (three labels or more, the same ones in the same order, the right table opening where the left margin lands once moved by that distance) has its right table moved under its left one before the cut. `Table.sideBySide` says which pages moved and by how much, and `Table.document` then holds the pages as they were cut. Judged on 200 pieces of fund inventories from 26 reports, 128 of them on a two-table layout: 108 pages are unfolded, the figures read wrong and not served fall from 6 024 to 2 796 and the wrong figures `sure` served from 2 to 0. On 5 112 pages of annual reports, none is unfolded. It moves rows, so it is an option: nothing changes without it.
