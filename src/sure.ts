@@ -340,18 +340,73 @@ export function addedConfidence(reading: Reading, proven: boolean[][][]): (numbe
  * Which cells a reading can be acted on without a second look, laid out like
  * `pages`: proven by a sum, served by the frozen model, or, when `onNewCut`
  * says the reading was cut with `figureEdges` and `pairedParentheses`, served
- * by the second model. `scored` is false when no confidence applies at all.
+ * by the second model.
  * A page whose rows hold two lines has no sure cell, whoever vouched for it.
  */
 export function sureCells(
 	reading: Reading,
 	proven: boolean[][][],
-	{ scored, onNewCut }: { scored: boolean; onNewCut: boolean }
+	{ onNewCut }: { onNewCut: boolean }
 ): boolean[][][] {
-	const vouched = scored ? served(reading, proven, onNewCut) : proven;
+	const vouched = served(reading, proven, onNewCut);
 	return vouched.map((rows, p) =>
 		holdsTwoLines(reading.pages[p]) ? rows.map((cells) => cells.map(() => false)) : rows
 	);
+}
+
+/**
+ * The same answer for a reading `numberEdges` split, laid out like its pages.
+ *
+ * The split parts a quantity from its name and touches nothing else, so a
+ * cell it left whole keeps what the models say of it on the cut they read:
+ * `welded`, the reading before the split. The two halves of a split cell are
+ * cells no model learned on, and only a sum makes them sure.
+ *
+ * A page whose rows hold two lines stays silent, judged on the cells as cut.
+ * One page is judged after the split instead: the one `sideBySide` unfolded,
+ * where the amount set against a label is no longer a second table but the
+ * quantity the split has just parted. A sum found after the split vouches as
+ * it did before this existed, so this only ever adds a cell.
+ */
+export function sureCellsAcrossSplit(
+	welded: Reading & { proven: boolean[][][] },
+	split: { pages: string[][][]; proven: boolean[][][]; unfolded: boolean[] },
+	onNewCut: boolean
+): boolean[][][] {
+	const models = served(welded, welded.proven, onNewCut);
+	return split.pages.map((cells, p) => {
+		const before = welded.pages[p];
+		const parted = partedColumns(before, cells);
+		const silent = holdsTwoLines(split.unfolded[p] ? cells : before);
+		const sumsSilent = holdsTwoLines(cells);
+		return cells.map((row, r) => {
+			const kept = parted.flatMap((isParted, c) =>
+				isParted ? [false, false] : [models[p][r][c] ?? false]
+			);
+			return row.map(
+				(_, c) => (split.proven[p][r][c] && !sumsSilent) || (Boolean(kept[c]) && !silent)
+			);
+		});
+	});
+}
+
+/**
+ * Which columns of a page the split parted in two, read off the two layouts:
+ * a column left whole holds the same text on every row, a parted one does not
+ * on the rows that made it split.
+ */
+function partedColumns(before: string[][], after: string[][]): boolean[] {
+	const columns = Math.max(0, ...before.map((row) => row.length));
+	if (Math.max(0, ...after.map((row) => row.length)) === columns)
+		return new Array<boolean>(columns).fill(false);
+	const parted: boolean[] = [];
+	let at = 0;
+	for (let c = 0; c < columns; c++) {
+		const whole = before.every((row, r) => (row[c] ?? '') === after[r][at]);
+		parted.push(!whole);
+		at += whole ? 1 : 2;
+	}
+	return parted;
 }
 
 /** The cells a sum proves or a model serves, laid out like `pages`. */

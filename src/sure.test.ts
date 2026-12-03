@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Document, PositionedItem } from './document.js';
-import { addedConfidence, holdsTwoLines, sureCells } from './sure.js';
+import { splitLeadingFigures } from './layout.js';
+import { addedConfidence, holdsTwoLines, sureCells, sureCellsAcrossSplit } from './sure.js';
 import { readTable, type Finding } from './table.js';
 import { pdfWithText } from './kit.js';
 
@@ -178,8 +179,8 @@ describe('addedConfidence', () => {
 
 describe('sureCells', () => {
 	it('adds the cell the frozen model left, on the new cut only', () => {
-		const onNewCut = sureCells(reading(WIDE), [WIDE.proven], { scored: true, onNewCut: true });
-		const onDefaultCut = sureCells(reading(WIDE), [WIDE.proven], { scored: true, onNewCut: false });
+		const onNewCut = sureCells(reading(WIDE), [WIDE.proven], { onNewCut: true });
+		const onDefaultCut = sureCells(reading(WIDE), [WIDE.proven], { onNewCut: false });
 		// "(8 120)": the frozen model stays under its threshold, the second one serves it.
 		expect(onNewCut[0][1]).toEqual([false, false, true, true]);
 		expect(onDefaultCut[0][1]).toEqual([false, false, false, true]);
@@ -188,17 +189,10 @@ describe('sureCells', () => {
 
 	it('leaves a cell no model serves and no sum proves', () => {
 		const [sure] = sureCells(reading(ACCOUNTS), [ACCOUNTS.proven], {
-			scored: true,
 			onNewCut: true
 		});
 		expect(sure[0]).toEqual([false, true, true, true, true]);
 		expect(sure[4]).toEqual([false, true, false, false, false]);
-	});
-
-	it('keeps to the sums when no confidence applies', () => {
-		expect(sureCells(reading(WIDE), [WIDE.proven], { scored: false, onNewCut: true })).toEqual([
-			WIDE.proven
-		]);
 	});
 });
 
@@ -288,16 +282,7 @@ describe('holdsTwoLines', () => {
 describe('sureCells on a page whose rows hold two lines', () => {
 	it('vouches for no cell, proven or served', () => {
 		const [sure] = sureCells(reading(SIDE_BY_SIDE), [SIDE_BY_SIDE.proven], {
-			scored: true,
 			onNewCut: true
-		});
-		expect(sure.flat()).toEqual(new Array(18).fill(false));
-	});
-
-	it('vouches for no cell when only the sums apply', () => {
-		const [sure] = sureCells(reading(SIDE_BY_SIDE), [SIDE_BY_SIDE.proven], {
-			scored: false,
-			onNewCut: false
 		});
 		expect(sure.flat()).toEqual(new Array(18).fill(false));
 	});
@@ -308,13 +293,68 @@ describe('sureCells on a page whose rows hold two lines', () => {
 		both.pages.push(glued.pages[0]);
 		both.boundaries.push(glued.boundaries[0]);
 		both.document.pages.push(glued.document.pages[0]);
-		const alone = sureCells(reading(WIDE), [WIDE.proven], { scored: true, onNewCut: true });
+		const alone = sureCells(reading(WIDE), [WIDE.proven], { onNewCut: true });
 		const sure = sureCells(both, [WIDE.proven, SIDE_BY_SIDE.proven], {
-			scored: true,
 			onNewCut: true
 		});
 		expect(sure[0]).toEqual(alone[0]);
 		expect(sure[1].flat().some(Boolean)).toBe(false);
+	});
+});
+
+const KEPT = [false, false, false, true, true, false, false, true];
+const NONE = new Array<boolean>(8).fill(false);
+/** The page of SIDE_BY_SIDE as `numberEdges` leaves it: columns 0 and 4 parted in two. */
+const splitPage = (unfolded: boolean, proven: boolean[]) => ({
+	pages: [splitLeadingFigures(SIDE_BY_SIDE.cells)],
+	proven: [[proven, proven, proven]],
+	unfolded: [unfolded]
+});
+const gluedPage = () => ({ ...reading(SIDE_BY_SIDE), proven: [SIDE_BY_SIDE.proven] });
+
+describe('sureCellsAcrossSplit', () => {
+	it('keeps the answer of a reading the split left whole', () => {
+		const welded = { ...reading(WIDE), proven: [WIDE.proven] };
+		const split = { pages: welded.pages, proven: [WIDE.proven], unfolded: [false] };
+		expect(sureCellsAcrossSplit(welded, split, true)).toEqual(
+			sureCells(reading(WIDE), [WIDE.proven], { onNewCut: true })
+		);
+	});
+
+	it('keeps to the sums found after the split on a page that was not unfolded', () => {
+		expect(sureCellsAcrossSplit(gluedPage(), splitPage(false, NONE), true)).toEqual([
+			[NONE, NONE, NONE]
+		]);
+		expect(sureCellsAcrossSplit(gluedPage(), splitPage(false, KEPT), true)).toEqual([
+			[KEPT, KEPT, KEPT]
+		]);
+	});
+
+	it('carries what vouched before the split onto an unfolded page, never onto a half of a split cell', () => {
+		expect(sureCellsAcrossSplit(gluedPage(), splitPage(true, NONE), true)).toEqual([
+			[KEPT, KEPT, KEPT]
+		]);
+	});
+
+	it('lays a short row out like the split, which fills every row to the widest', () => {
+		const short: Case = {
+			...SIDE_BY_SIDE,
+			cells: [...SIDE_BY_SIDE.cells.slice(0, 2), ['Total', '', '2.410.450,00']],
+			proven: [...SIDE_BY_SIDE.proven.slice(0, 2), [false, false, true]]
+		};
+		const split = {
+			pages: [splitLeadingFigures(short.cells)],
+			proven: [[NONE, NONE, NONE]],
+			unfolded: [true]
+		};
+		const [sure] = sureCellsAcrossSplit({ ...reading(short), proven: [short.proven] }, split, true);
+		expect(sure[2]).toEqual([false, false, false, true, false, false, false, false]);
+	});
+
+	it('vouches for a half of a split cell that a sum proves', () => {
+		const first = [true, ...NONE.slice(1)];
+		const [sure] = sureCellsAcrossSplit(gluedPage(), splitPage(true, first), true);
+		expect(sure[0]).toEqual([true, ...KEPT.slice(1)]);
 	});
 });
 
@@ -368,9 +408,10 @@ describe('readTable with sure', () => {
 		});
 	});
 
-	it('keeps to the sums under numberEdges', async () => {
+	it('answers under numberEdges as it does without it, where no column is split', async () => {
 		const file = balance();
-		const table = await readTable(file, { numberEdges: true, sure: true, sums: true });
-		expect(table.sure).toEqual(table.proven);
+		const options = { figureEdges: true, pairedParentheses: true, sure: true };
+		const table = await readTable(file, { ...options, numberEdges: true });
+		expect(table.sure).toEqual((await readTable(file, options)).sure);
 	});
 });
