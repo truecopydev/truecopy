@@ -77,6 +77,7 @@ function twinsOf(rows: readonly Row[]): { twin: Twin; offset: number; y: number 
 	return rows.flatMap((row) => {
 		const twin = twinOf(row);
 		const offset = twin && offsetOf(twin);
+		// An offset of zero is one label set twice on the same spot, not a second table.
 		return twin && offset ? [{ twin, offset, y: row.y }] : [];
 	});
 }
