@@ -16,7 +16,7 @@
  */
 
 import type { PositionedItem, Row, TextPage } from './document.js';
-import { columnBoundaries, gapFor, joinRow } from './layout.js';
+import { columnAt, columnBoundaries, gapFor } from './layout.js';
 
 /** How a page was unfolded: where it was parted, and how far the right table moved. */
 export interface Unfolding {
@@ -114,6 +114,17 @@ export function unfoldingOf(page: TextPage): Unfolding | null {
 	return { split, shift: { x: offset, y: drop } };
 }
 
+/** The items of a row joined as `Row.text` is: one tab between columns, nothing inside one. */
+const textOf = (items: readonly PositionedItem[], boundaries: number[]): string =>
+	items
+		.map((item, at) => {
+			const first =
+				at === 0 || columnAt(items[at - 1].x, boundaries) === columnAt(item.x, boundaries);
+			return (first ? '' : '\t') + item.text;
+		})
+		.join('')
+		.trim();
+
 /**
  * The page with its right table moved under its left one, and how it was done.
  *
@@ -137,6 +148,6 @@ export function unfolded(page: TextPage): { page: TextPage; unfolding: Unfolding
 	const parted = [...left, ...right].filter((row) => row.items.length > 0);
 	const items = parted.flatMap((row) => row.items);
 	const boundaries = columnBoundaries(items, gapFor(page.unit));
-	const rows = parted.map((row) => ({ ...row, text: joinRow(row.items, boundaries) }));
+	const rows = parted.map((row) => ({ ...row, text: textOf(row.items, boundaries) }));
 	return { page: { ...page, items, rows, columnBoundaries: boundaries }, unfolding };
 }

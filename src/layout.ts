@@ -288,7 +288,7 @@ export function columnAt(x: number, boundaries: number[]): number {
  * The "nothing" matters as much as the tab. The two halves of an amount are two
  * items of the same cell, and separating them would turn one number into two.
  */
-export function joinRow(
+function joinRow(
 	items: PositionedItem[],
 	boundaries: number[],
 	raised?: ReadonlySet<PositionedItem>

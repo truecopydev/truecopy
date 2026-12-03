@@ -161,6 +161,7 @@ describe('two tables side by side', () => {
 		expect(table.sideBySide?.[0]).toMatchObject({ split: 58, shift: { x: 60 } });
 		expect(table.pages[0]).toEqual([HEAD, ...LEFT.map(cells), HEAD, ...RIGHT.map(cells)]);
 		expect(table.document.pages[0].rows).toHaveLength(9);
+		expect(table.document.pages[0].rows[5].text).toBe('Name\tCur\tValue\tWeight');
 	});
 
 	it('is off unless asked for', async () => {
