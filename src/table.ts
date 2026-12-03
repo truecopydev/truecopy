@@ -33,6 +33,7 @@ import { cellConfidence } from './confidence.js';
 export { CONFIDENT_ABOVE } from './confidence.js';
 import { provenCells, provenSums, type Sum } from './sums.js';
 import { sureCells } from './sure.js';
+import { unfolded, type Unfolding } from './side-by-side.js';
 
 /**
  * What a reading could not vouch for, named rather than only worded.
@@ -175,6 +176,15 @@ export interface Table {
 	 * `false` throughout.
 	 */
 	sure?: boolean[][][];
+	/**
+	 * How each page was unfolded, or `null` for a page that prints one table.
+	 * Only there when the `sideBySide` option asked for it.
+	 *
+	 * On an unfolded page, `document` holds the page as it was cut: every item
+	 * that started at or past `split` has `shift.x` and `shift.y` subtracted
+	 * from its place. Add them back to point at the printed page.
+	 */
+	sideBySide?: (Unfolding | null)[];
 }
 
 /**
@@ -464,6 +474,21 @@ export interface TableOptions extends OpenOptions {
 	 * `proven` and `confidence` are not touched.
 	 */
 	sure?: boolean;
+	/**
+	 * Read a page that prints two tables side by side as one table. Off unless
+	 * asked for.
+	 *
+	 * A fund inventory runs down the left half of the page and carries on down
+	 * the right half, under the same header printed twice. Read across, each
+	 * row welds two unrelated lines. With this option, a page whose header
+	 * comes back on its own row - the same labels, in the same order, with no
+	 * label column of its own left of either - has its right table moved under
+	 * its left one before the cut. `Table.sideBySide` says which pages moved
+	 * and by how much, and `Table.document` holds the pages as they were cut.
+	 *
+	 * It moves rows, so it is an option: the default reading is unchanged.
+	 */
+	sideBySide?: boolean;
 }
 
 const withFigureEdges = (rows: Row[], cut: number[]): number[] =>
@@ -488,7 +513,10 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 	const boundaries: number[][] = [];
 	const columnsPerPage: number[] = [];
 
-	for (const page of document.pages) {
+	const cutPages = document.pages.map((page) =>
+		options.sideBySide ? unfolded(page, options.superscripts ?? false) : { page, unfolding: null }
+	);
+	for (const { page } of cutPages) {
 		/*
 		 * The recurring cut, not the page's own: a page carries a letterhead, an
 		 * address and a footer, and the spread of x over all of it invents columns
@@ -524,8 +552,11 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 		warnings: findings.map((finding) => finding.message),
 		findings,
 		boundaries,
-		document
+		document: options.sideBySide
+			? { ...document, pages: cutPages.map(({ page }) => page) }
+			: document
 	};
+	if (options.sideBySide) table.sideBySide = cutPages.map(({ unfolding }) => unfolding);
 	if (options.confidence && !options.numberEdges) table.confidence = cellConfidence(table);
 	if (options.sums) {
 		table.sums = provenSums(pages);

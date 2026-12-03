@@ -100,6 +100,12 @@ Three fields decide how you write the rest, and each has a wrong first instinct:
   them where the rows agree on a void ahead of a figure. It adds a column to
   the pages it cuts, so ask for it on accounts tables and keep the default
   elsewhere.
+- **`sideBySide: true`, when a page prints two tables side by side.** A fund
+  inventory runs down the left half of the page and carries on down the right
+  half under the same header, and a row read across welds two unrelated
+  lines. The option moves the right table under the left one before the cut,
+  on the pages whose header comes back on its own row. `sideBySide` on the
+  result says which pages moved; `document` then holds them as they were cut.
 - **`sure: true`, when the question is "which figures do I check?".**
   `readTable(file, { sure: true })` adds `sure`, laid out like `pages`: true
   for a figure a sum proves or a confidence model serves. It needs neither
