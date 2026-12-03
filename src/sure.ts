@@ -376,17 +376,19 @@ export function sureCellsAcrossSplit(
 	const models = served(welded, welded.proven, onNewCut);
 	return split.pages.map((cells, p) => {
 		const before = welded.pages[p];
-		const parted = partedColumns(before, cells);
+		// Per column of the split page, the column it was before the split, or null for a half.
+		const from = partedColumns(before, cells).flatMap((isParted, c) =>
+			isParted ? [null, null] : [c]
+		);
 		const silent = holdsTwoLines(split.unfolded[p] ? cells : before);
 		const sumsSilent = holdsTwoLines(cells);
-		return cells.map((row, r) => {
-			const kept = parted.flatMap((isParted, c) =>
-				isParted ? [false, false] : [models[p][r][c] ?? false]
-			);
-			return row.map(
-				(_, c) => (split.proven[p][r][c] && !sumsSilent) || (Boolean(kept[c]) && !silent)
-			);
-		});
+		return cells.map((row, r) =>
+			row.map((_, c) => {
+				const origin = from[c];
+				const kept = origin !== null && (models[p][r][origin] ?? false);
+				return (split.proven[p][r][c] && !sumsSilent) || (kept && !silent);
+			})
+		);
 	});
 }
 

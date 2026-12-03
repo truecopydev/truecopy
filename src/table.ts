@@ -588,6 +588,7 @@ function sureOf(
 	const onNewCut = Boolean(options.figureEdges && options.pairedParentheses);
 	if (split === null) return sureCells(table, proven, { onNewCut });
 	const welded = split.weldedPages;
+	// The models read `proven` as a trait of the cut they learned on: the sums of the pages before the split.
 	return sureCellsAcrossSplit(
 		{ ...table, pages: welded, proven: provenCells(welded, provenSums(welded)) },
 		{ pages, proven, unfolded: split.unfolded },
