@@ -16,7 +16,7 @@
  */
 
 import type { PositionedItem, Row, TextPage } from './document.js';
-import { pageFrom } from './layout.js';
+import { columnBoundaries, gapFor, joinRow } from './layout.js';
 
 /** How a page was unfolded: where it was parted, and how far the right table moved. */
 export interface Unfolding {
@@ -99,34 +99,44 @@ export function unfoldingOf(page: TextPage): Unfolding | null {
 	const agreeing = twins.filter((other) => Math.abs(other.offset - offset) <= SAME_PLACE);
 	const from = Math.max(...agreeing.map(({ twin }) => endOf(twin.left[twin.left.length - 1])));
 	const to = Math.min(...agreeing.map(({ twin }) => twin.right[0].x));
-	const below = page.rows.filter((row) => row.y < Math.min(...agreeing.map((other) => other.y)));
-	const margin = Math.min(...below.map((row) => row.items[0].x));
+	// `y` is a baseline, higher further up the page: the table is what sits under its header.
+	const headerFoot = Math.min(...agreeing.map((other) => other.y));
+	const under = page.rows.filter((row) => row.y < headerFoot);
+	if (under.length === 0) return null;
+	const margin = Math.min(...under.map((row) => row.items[0].x));
 	const opens = margin + offset;
 	if (opens < from - SAME_PLACE || opens > to + NEAR * offset) return null;
 	const split = Math.min(opens, to) - SAME_PLACE;
-	const moved = below.filter((row) => row.items.some((item) => item.x >= split));
+	const moved = under.filter((row) => row.items.some((item) => item.x >= split));
 	if (moved.length < ROWS_EACH) return null;
 	const ys = page.rows.flatMap((row) => row.items.map((item) => item.y));
 	const drop = Math.max(...ys) - Math.min(...ys) + BELOW;
 	return { split, shift: { x: offset, y: drop } };
 }
 
-/** The page with its right table moved under its left one, and how it was done. */
-export function unfolded(
-	page: TextPage,
-	superscripts = false
-): { page: TextPage; unfolding: Unfolding | null } {
+/**
+ * The page with its right table moved under its left one, and how it was done.
+ *
+ * The rows are the page's own, each parted at the gutter: a row is not read
+ * again off the baselines, which a paste counts in lines and a PDF in points.
+ */
+export function unfolded(page: TextPage): { page: TextPage; unfolding: Unfolding | null } {
 	const unfolding = unfoldingOf(page);
 	if (!unfolding) return { page, unfolding };
 	const { split, shift } = unfolding;
-	const items = page.rows
-		.flatMap((row) => row.items)
-		.map((item) =>
-			item.x >= split ? { ...item, x: item.x - shift.x, y: item.y - shift.y } : item
-		);
-	const laid = pageFrom(page.pageNumber, page.width, page.height, items, superscripts);
-	return {
-		page: { ...page, items, rows: laid.rows, columnBoundaries: laid.columnBoundaries },
-		unfolding
-	};
+	const left = page.rows.map((row) => ({
+		y: row.y,
+		items: row.items.filter((item) => item.x < split)
+	}));
+	const right = page.rows.map((row) => ({
+		y: row.y - shift.y,
+		items: row.items
+			.filter((item) => item.x >= split)
+			.map((item) => ({ ...item, x: item.x - shift.x, y: item.y - shift.y }))
+	}));
+	const parted = [...left, ...right].filter((row) => row.items.length > 0);
+	const items = parted.flatMap((row) => row.items);
+	const boundaries = columnBoundaries(items, gapFor(page.unit));
+	const rows = parted.map((row) => ({ ...row, text: joinRow(row.items, boundaries) }));
+	return { page: { ...page, items, rows, columnBoundaries: boundaries }, unfolding };
 }

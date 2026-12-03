@@ -135,13 +135,40 @@ describe('two tables side by side', () => {
 		expect(unfoldingOf(page)).toBeNull();
 	});
 
+	it('leaves a repeated header nothing is printed under alone', () => {
+		expect(
+			unfoldingOf(pageFrom(1, 595, 842, [...header(30, 760), ...header(310, 760)]))
+		).toBeNull();
+	});
+
+	it('reads the unfolded page as one table, and says which page moved', async () => {
+		const at = (line: string, column: number, text: string) => line.padEnd(column) + text;
+		const half = (start: number, line: string, cells: string[]) =>
+			[0, 30, 36, 50].reduce((out, column, k) => at(out, start + column, cells[k]), line);
+		const HEAD = ['Name', 'Cur', 'Value', 'Weight'];
+		const cells = ([name, value, weight]: string[]) => [name, 'USD', value, weight];
+		const lines = [
+			half(60, half(0, '', HEAD), HEAD),
+			...LEFT.map((left, k) => {
+				const line = half(0, '', cells(left));
+				return RIGHT[k] ? half(60, line, cells(RIGHT[k])) : line;
+			})
+		];
+		const file = new File([lines.join('\n')], 'page.txt', { type: 'text/plain' });
+		const across = await readTable(file);
+		expect(across.pages[0]).toHaveLength(5);
+		const table = await readTable(file, { sideBySide: true });
+		expect(table.sideBySide?.[0]).toMatchObject({ split: 58, shift: { x: 60 } });
+		expect(table.pages[0]).toEqual([HEAD, ...LEFT.map(cells), HEAD, ...RIGHT.map(cells)]);
+		expect(table.document.pages[0].rows).toHaveLength(9);
+	});
+
 	it('is off unless asked for', async () => {
 		const file = asFile(oneTable());
 		const plain = await readTable(file);
 		expect(plain.sideBySide).toBeUndefined();
-		const asked = await readTable(file, { sideBySide: true, superscripts: true });
+		const asked = await readTable(file, { sideBySide: true });
 		expect(asked.sideBySide).toEqual([null]);
 		expect(asked.pages).toEqual(plain.pages);
-		expect((await readTable(file, { sideBySide: true })).pages).toEqual(plain.pages);
 	});
 });

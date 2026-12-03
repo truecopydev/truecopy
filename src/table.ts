@@ -514,7 +514,7 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 	const columnsPerPage: number[] = [];
 
 	const cutPages = document.pages.map((page) =>
-		options.sideBySide ? unfolded(page, options.superscripts ?? false) : { page, unfolding: null }
+		options.sideBySide ? unfolded(page) : { page, unfolding: null }
 	);
 	for (const { page } of cutPages) {
 		/*

@@ -9,7 +9,7 @@ everything it re-exports counts as used and a name nobody imports stays green
 forever. Here, adding one is a line in a diff.
 
 ```text
-20 entry points, 84 values, 78 types
+20 entry points, 85 values, 78 types
 a name reachable through its own entry point and through the barrel is listed twice
 
 truecopy
@@ -185,6 +185,7 @@ truecopy/layout
   value  documentFrom
   value  documentFromText
   value  gapFor
+  value  joinRow
   value  pageFrom
   value  placeOf
   value  placesOf
