@@ -351,6 +351,36 @@ describe('sureCellsAcrossSplit', () => {
 		expect(sure[2]).toEqual([false, false, false, true, false, false, false, false]);
 	});
 
+	it('finds a parted column whose rows are a bare figure but for two', () => {
+		const mixed: Case = {
+			cut: [200, 300],
+			cells: [
+				['240.000,00 ABC ARBITRAGE', '1.243.200,00', '0,74'],
+				['115.000,00 ALANTRA PARTNERS', '1.167.250,00', '0,69'],
+				['355.000,00', '2.410.450,00', '1,43']
+			],
+			proven: [
+				[false, true, true],
+				[false, true, true],
+				[false, true, true]
+			],
+			expected: []
+		};
+		const pages = [splitLeadingFigures(mixed.cells)];
+		expect(pages[0][2]).toEqual(['355.000,00', '', '2.410.450,00', '1,43']);
+		const none = [false, false, false, false];
+		const split = { pages, proven: [[none, none, none]], unfolded: [true] };
+		const [sure] = sureCellsAcrossSplit({ ...reading(mixed), proven: [mixed.proven] }, split, true);
+		expect(sure).toEqual(new Array(3).fill([false, false, true, true]));
+	});
+
+	it('stays silent on an unfolded page that still sets an amount against a label after the split', () => {
+		const still = splitPage(true, NONE);
+		still.pages[0][0][2] = '1.243.200,00 TESMEC SPA';
+		still.pages[0][1][2] = '1.167.250,00 WASHTEC AG';
+		expect(sureCellsAcrossSplit(gluedPage(), still, true)).toEqual([[NONE, NONE, NONE]]);
+	});
+
 	it('vouches for a half of a split cell that a sum proves', () => {
 		const first = [true, ...NONE.slice(1)];
 		const [sure] = sureCellsAcrossSplit(gluedPage(), splitPage(true, first), true);

@@ -541,7 +541,7 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 			options.pairedParentheses ?? false
 		);
 		const cells = options.numberEdges ? splitLeadingFigures(welded) : welded;
-		weldedPages.push(welded);
+		if (options.numberEdges && options.sure) weldedPages.push(welded);
 		boundaries.push(cut);
 		pages.push(cells);
 		findings.push(...complainAbout(page, cells, cut, mark));
@@ -568,8 +568,9 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 		table.proven = provenCells(pages, table.sums);
 	}
 	if (options.sure) {
-		const unfolded = cutPages.map(({ unfolding }) => unfolding !== null);
-		table.sure = sureOf(table, options, options.numberEdges ? { weldedPages, unfolded } : null);
+		const wasUnfolded = cutPages.map(({ unfolding }) => unfolding !== null);
+		const split = options.numberEdges ? { weldedPages, unfolded: wasUnfolded } : null;
+		table.sure = sureOf(table, options, split);
 	}
 	return table;
 }
