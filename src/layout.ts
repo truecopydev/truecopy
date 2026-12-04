@@ -639,6 +639,12 @@ export function placeOf(items: PositionedItem[], page: number): Place | null {
  * label side: a section heading above the holdings reads as a label, not as a
  * quantity. Every row of the page gains the column, so the table stays
  * rectangular and the cut's own boundaries are untouched.
+ *
+ * Half of the column is too much to ask of a page that folds its names. A bond
+ * inventory prints "NORDHAVN FINANCE 2,625% 25-" on one line, the quantity
+ * alone on the next and "05/11/2029" under it: three cells of the column for
+ * one holding, none of them the pattern, and the holdings short enough to fit
+ * one line fall under half. `holdsFoldedNames` is the second way in.
  */
 export function splitLeadingFigures(cells: string[][], minimumSupport = 0.15): string[][] {
 	const filled = cells.filter((row) => row.some((cell) => cell !== '')).length;
@@ -646,15 +652,58 @@ export function splitLeadingFigures(cells: string[][], minimumSupport = 0.15): s
 	const columns = Math.max(0, ...cells.map((row) => row.length));
 	const split = new Set<number>();
 	for (let column = 0; column < columns; column++) {
-		const held = cells.filter((row) => (row[column] ?? '') !== '').length;
-		const recurring = cells.filter((row) => leadingFigure(row[column] ?? '') !== null).length;
-		if (recurring >= needed && recurring * 2 >= held) split.add(column);
+		const texts = cells.map((row) => row[column] ?? '');
+		const held = texts.filter((text) => text !== '').length;
+		const recurring = texts.filter((text) => leadingFigure(text) !== null).length;
+		if ((recurring >= needed && recurring * 2 >= held) || holdsFoldedNames(texts, held, needed))
+			split.add(column);
 	}
 	if (split.size === 0) return cells;
 	return cells.map((row) =>
 		Array.from({ length: columns }, (_, column) => row[column] ?? '').flatMap((text, column) =>
 			split.has(column) ? figureAndLabel(text) : [text]
 		)
+	);
+}
+
+/** A label that reads as a name: it holds a word of three letters or more.
+ *  "24 y 30" and "7 et 19" are note references, not a quantity and its name. */
+const NAMED = /\p{L}{3}/u;
+
+/** What a cell of a column is to the split: a figure then a name, a bare number, anything else. */
+type CellKind = 'empty' | 'named' | 'number' | 'label';
+
+/**
+ * Whether a column is quantities and names once its folded names are counted
+ * as what they are.
+ *
+ * A quantity alone on its row with a label right above or below it is one
+ * holding whose name the page folded: it counts with the cells that carry the
+ * pattern, and its name lines are taken out of what the column holds. A bare
+ * number elsewhere is no evidence, but it is not evidence against either: it
+ * stays on the figure side whatever is decided. What keeps this from splitting
+ * a column of note references is the label: three cells at least must open on
+ * a figure and carry on with a name.
+ */
+function holdsFoldedNames(column: string[], held: number, needed: number): boolean {
+	const kinds = column.map((text): CellKind => {
+		if (text === '') return 'empty';
+		const parts = leadingFigure(text);
+		if (parts !== null) return NAMED.test(parts.label) ? 'named' : 'label';
+		return isOnlyNumber(text) ? 'number' : 'label';
+	});
+	const count = (kind: CellKind): number => kinds.filter((k) => k === kind).length;
+	const named = count('named');
+	if (named < 3) return false;
+	const folded = kinds.map(
+		(kind, row) => kind === 'number' && (kinds[row - 1] === 'label' || kinds[row + 1] === 'label')
+	);
+	const foldedNames = kinds.filter(
+		(kind, row) => kind === 'label' && (folded[row - 1] === true || folded[row + 1] === true)
+	).length;
+	return (
+		named + folded.filter(Boolean).length >= needed &&
+		(named + count('number')) * 2 >= held - foldedNames
 	);
 }
 
