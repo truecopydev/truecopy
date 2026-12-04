@@ -117,49 +117,55 @@ describe('leading figures', () => {
 		]);
 	});
 
+	const foldedNames = [
+		['Obligations', '', ''],
+		['2 000 000 ALDERNE 3,625% 25-03/09/2032', 'EUR', '1 989 400'],
+		['NORDHAVN FINANCE 2,625% 25-', '', ''],
+		['1 500 000', 'EUR', '1 489 100'],
+		['05/11/2029', '', ''],
+		['BANQUE COOPERATIVE DU LITTORAL', '', ''],
+		['5 000 000', 'EUR', '4 343 300'],
+		['OUEST 0,625% 20-21/02/2031', '', ''],
+		['6 000 000 VALMORE 2,100% 22-07/04/2032', 'EUR', '5 501 300'],
+		['COMPAGNIE DES VERRIERES', '', ''],
+		['3 000 000', 'EUR', '3 031 600'],
+		['3,250% 24-09/08/2029', '', ''],
+		['HOLDING DES QUAIS 3,375% 25-', '', ''],
+		['8 500 000', 'EUR', '8 568 900'],
+		['21/04/2029', '', ''],
+		['9 700 000 TERRANE SE 3,125% 25-25/09/2031', 'EUR', '9 570 900']
+	];
+
 	it('splits a column whose names fold over three lines, the quantity alone on the middle one', () => {
-		const folded = [
-			['Obligations', '', ''],
-			['2 000 000 ACCOR 3,625% 25-03/09/2032', 'EUR', '1 989 495'],
-			['AIR LIQUIDE FINANCE 2,625% 25-', '', ''],
-			['1 500 000', 'EUR', '1 489 112'],
-			['05/11/2029', '', ''],
-			['BANQUE FEDERATIVE DU CREDIT', '', ''],
-			['5 000 000', 'EUR', '4 343 329'],
-			['MUTUEL 0,625% 20-21/02/2031', '', ''],
-			['6 000 000 BNP PARIBAS 2,100% 22-07/04/2032', 'EUR', '5 501 342'],
-			['COMPAGNIE DE SAINT GOBAIN', '', ''],
-			['3 000 000', 'EUR', '3 031 690'],
-			['3,250% 24-09/08/2029', '', ''],
-			['HOLDING DINFRAS 3,375% 25-', '', ''],
-			['8 500 000', 'EUR', '8 568 953'],
-			['21/04/2029', '', ''],
-			['9 700 000 CAPGEMINI SE 3,125% 25-25/09/2031', 'EUR', '9 570 929']
-		];
-		const cells = splitLeadingFigures(folded);
-		expect(cells[1]).toEqual(['2 000 000', 'ACCOR 3,625% 25-03/09/2032', 'EUR', '1 989 495']);
-		expect(cells[2]).toEqual(['', 'AIR LIQUIDE FINANCE 2,625% 25-', '', '']);
-		expect(cells[3]).toEqual(['1 500 000', '', 'EUR', '1 489 112']);
+		const cells = splitLeadingFigures(foldedNames);
+		expect(cells[1]).toEqual(['2 000 000', 'ALDERNE 3,625% 25-03/09/2032', 'EUR', '1 989 400']);
+		expect(cells[2]).toEqual(['', 'NORDHAVN FINANCE 2,625% 25-', '', '']);
+		expect(cells[3]).toEqual(['1 500 000', '', 'EUR', '1 489 100']);
 		expect(cells[4]).toEqual(['', '05/11/2029', '', '']);
+	});
+
+	it('asks for three cells that open on a figure and carry on with a name', () => {
+		const twoNamed = foldedNames.slice(0, -1);
+		expect(splitLeadingFigures(twoNamed)).toEqual(twoNamed);
 	});
 
 	it('counts a bare quantity whose folded name sits in the next column', () => {
 		const cells = [
-			['2 050 000', 'REPUBLIC OF POLAND 5,125% 24-', 'USD'],
+			['2 050 000', 'REPUBLIQUE DE SYLDAVIE 5,125% 24-', 'USD'],
 			['', '18/09/2034', ''],
-			['1 245 000', 'REPUBLIC OF POLAND 5,500% 23-', 'USD'],
+			['1 245 000', 'REPUBLIQUE DE SYLDAVIE 5,500% 23-', 'USD'],
 			['', '04/04/2053', ''],
-			['2 430 000', 'REPUBLIC OF POLAND 5,500% 24-', 'USD'],
+			['2 430 000', 'REPUBLIQUE DE SYLDAVIE 5,500% 24-', 'USD'],
 			['', '18/03/2054', ''],
-			['2 350 000', 'REPUBLIC OF POLAND 5,750% 22-', 'USD'],
+			['2 350 000', 'REPUBLIQUE DE SYLDAVIE 5,750% 22-', 'USD'],
 			['', '16/11/2032', ''],
-			['1 500 000 ROMANIA 3,000% 20-14/02/2031', '', 'USD'],
-			['1 800 000 ROMANIA 3,000% 22-27/02/2027', '', 'USD'],
-			['2 050 000 ROMANIA 3,625% 22-27/03/2032', '', 'USD']
+			['1 500 000 BORDURIE 3,000% 20-14/02/2031', '', 'USD'],
+			['1 800 000 BORDURIE 3,000% 22-27/02/2027', '', 'USD'],
+			['2 050 000 BORDURIE 3,625% 22-27/03/2032', '', 'USD']
 		];
 		expect(splitLeadingFigures(cells)[8]).toEqual([
 			'1 500 000',
-			'ROMANIA 3,000% 20-14/02/2031',
+			'BORDURIE 3,000% 20-14/02/2031',
 			'',
 			'USD'
 		]);
