@@ -9,6 +9,8 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+## [2.0.32] - 2026-12-04
+
 ### Fixed
 
 - **`verifyValues` no longer confirms an empty value.** A claim of `""` under a label was looked up as words, found with the label alone, and answered `confirmed` on a row that prints no value. It now answers `not-found`.
