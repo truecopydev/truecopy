@@ -117,6 +117,82 @@ describe('leading figures', () => {
 		]);
 	});
 
+	it('splits a column whose names fold over three lines, the quantity alone on the middle one', () => {
+		const folded = [
+			['Obligations', '', ''],
+			['2 000 000 ACCOR 3,625% 25-03/09/2032', 'EUR', '1 989 495'],
+			['AIR LIQUIDE FINANCE 2,625% 25-', '', ''],
+			['1 500 000', 'EUR', '1 489 112'],
+			['05/11/2029', '', ''],
+			['BANQUE FEDERATIVE DU CREDIT', '', ''],
+			['5 000 000', 'EUR', '4 343 329'],
+			['MUTUEL 0,625% 20-21/02/2031', '', ''],
+			['6 000 000 BNP PARIBAS 2,100% 22-07/04/2032', 'EUR', '5 501 342'],
+			['COMPAGNIE DE SAINT GOBAIN', '', ''],
+			['3 000 000', 'EUR', '3 031 690'],
+			['3,250% 24-09/08/2029', '', ''],
+			['HOLDING DINFRAS 3,375% 25-', '', ''],
+			['8 500 000', 'EUR', '8 568 953'],
+			['21/04/2029', '', ''],
+			['9 700 000 CAPGEMINI SE 3,125% 25-25/09/2031', 'EUR', '9 570 929']
+		];
+		const cells = splitLeadingFigures(folded);
+		expect(cells[1]).toEqual(['2 000 000', 'ACCOR 3,625% 25-03/09/2032', 'EUR', '1 989 495']);
+		expect(cells[2]).toEqual(['', 'AIR LIQUIDE FINANCE 2,625% 25-', '', '']);
+		expect(cells[3]).toEqual(['1 500 000', '', 'EUR', '1 489 112']);
+		expect(cells[4]).toEqual(['', '05/11/2029', '', '']);
+	});
+
+	it('counts a bare quantity whose folded name sits in the next column', () => {
+		const cells = [
+			['2 050 000', 'REPUBLIC OF POLAND 5,125% 24-', 'USD'],
+			['', '18/09/2034', ''],
+			['1 245 000', 'REPUBLIC OF POLAND 5,500% 23-', 'USD'],
+			['', '04/04/2053', ''],
+			['2 430 000', 'REPUBLIC OF POLAND 5,500% 24-', 'USD'],
+			['', '18/03/2054', ''],
+			['2 350 000', 'REPUBLIC OF POLAND 5,750% 22-', 'USD'],
+			['', '16/11/2032', ''],
+			['1 500 000 ROMANIA 3,000% 20-14/02/2031', '', 'USD'],
+			['1 800 000 ROMANIA 3,000% 22-27/02/2027', '', 'USD'],
+			['2 050 000 ROMANIA 3,625% 22-27/03/2032', '', 'USD']
+		];
+		expect(splitLeadingFigures(cells)[8]).toEqual([
+			'1 500 000',
+			'ROMANIA 3,000% 20-14/02/2031',
+			'',
+			'USD'
+		]);
+	});
+
+	it('leaves note references among bare note numbers alone', () => {
+		const notes = [
+			['Ventas', '24 y 30', '1 200'],
+			['Aprovisionamientos', '24', '900'],
+			['Gastos de personal', '24 y 27', '300'],
+			['Amortizaciones', '9', '120'],
+			['Otros gastos', '24 y 25', '80'],
+			['Resultado financiero', '26', '15'],
+			['Impuestos', '22', '40'],
+			['Resultado', '7 et 19', '45'],
+			...Array.from({ length: 8 }, (_, i) => [`Linea ${String(i)}`, String(10 + i), '5'])
+		];
+		expect(splitLeadingFigures(notes)).toEqual(notes);
+	});
+
+	it('leaves two dated headings over a column of amounts alone', () => {
+		const amounts = [
+			['', '31 décembre'],
+			['', '2024 retraité'],
+			['Produits', '1 200'],
+			['Charges', '900'],
+			['Résultat', '300'],
+			['Impôts', '40'],
+			['Net', '260']
+		];
+		expect(splitLeadingFigures(amounts)).toEqual(amounts);
+	});
+
 	it('leaves two street numbers in a column of names alone', () => {
 		const names = [
 			['12 rue Victor Hugo'],
