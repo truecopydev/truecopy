@@ -83,6 +83,21 @@ function twinsOf(rows: readonly Row[]): { twin: Twin; offset: number; y: number 
 }
 
 /**
+ * Where the right table really opens: at `reach`, or further left when one of its
+ * items starts there. A quantity is set flush right, so one wider than any the
+ * left table holds starts before the place the left margin gives; so does a
+ * summary printed under the right table, a little left of it. An item that
+ * starts past the left header and runs across `reach` cannot be the left
+ * table's, and parting it there would leave it on the wrong side.
+ */
+function openingOf(rows: readonly Row[], from: number, reach: number): number {
+	const across = rows
+		.flatMap((row) => row.items)
+		.filter((item) => item.x >= from - SAME_PLACE && item.x < reach && endOf(item) > reach);
+	return Math.min(reach, ...across.map((item) => item.x));
+}
+
+/**
  * Where a page parts into two tables, or null when it prints one.
  *
  * The right table is the left one printed again `offset` further right, so it
@@ -107,7 +122,7 @@ export function unfoldingOf(page: TextPage): Unfolding | null {
 	const margin = Math.min(...under.map((row) => row.items[0].x));
 	const opens = margin + offset;
 	if (opens < from - SAME_PLACE || opens > to + NEAR * offset) return null;
-	const split = Math.min(opens, to) - SAME_PLACE;
+	const split = openingOf(under, from, Math.min(opens, to)) - SAME_PLACE;
 	const moved = under.filter((row) => row.items.some((item) => item.x >= split));
 	if (moved.length < ROWS_EACH) return null;
 	const ys = page.rows.flatMap((row) => row.items.map((item) => item.y));
