@@ -658,12 +658,21 @@ export function splitLeadingFigures(cells: string[][], minimumSupport = 0.15): s
 		if ((recurring >= needed && recurring * 2 >= held) || holdsFoldedNames(texts, held, needed))
 			split.add(column);
 	}
-	if (split.size === 0) return cells;
-	return cells.map((row) =>
-		Array.from({ length: columns }, (_, column) => row[column] ?? '').flatMap((text, column) =>
-			split.has(column) ? figureAndLabel(text) : [text]
-		)
+	// Every row as wide as the widest: a short row holds nothing past its end.
+	const filledOut = cells.map((row) =>
+		Array.from({ length: columns }, (_, column) => row[column] ?? '')
 	);
+	const handed = columnsHandingNamesOver(filledOut, columns, split, needed);
+	if (split.size === 0 && handed.size === 0) return cells;
+	return filledOut.map((texts) => {
+		for (const column of handed) {
+			const parts = leadingFigure(texts[column]);
+			if (parts === null || !NAMED.test(parts.label)) continue;
+			texts[column] = parts.figure;
+			texts[column + 1] = parts.label;
+		}
+		return texts.flatMap((text, column) => (split.has(column) ? figureAndLabel(text) : [text]));
+	});
 }
 
 /** A label that reads as a name: it holds a word of three letters or more.
@@ -672,6 +681,57 @@ const NAMED = /\p{L}{3}/u;
 
 /** What a cell of a column is to the split: a figure then a name, a bare number, anything else. */
 type CellKind = 'empty' | 'named' | 'number' | 'label';
+
+function kindOf(text: string): CellKind {
+	if (text === '') return 'empty';
+	const parts = leadingFigure(text);
+	if (parts !== null) return NAMED.test(parts.label) ? 'named' : 'label';
+	return isOnlyNumber(text) ? 'number' : 'label';
+}
+
+/**
+ * The columns of quantities whose names already have a column of their own,
+ * right next door.
+ *
+ * Where most names fold, the quantity stands alone on its row and the name
+ * lines open further right: the cut reads two columns there, and needs no
+ * help. The few holdings short enough for one line are printed as ONE item,
+ * "950 000 ROMANIA 3,650% 16-24/09/2031", which starts where quantities start
+ * and so falls whole into their column. Such a column is bare numbers but for
+ * three cells or more that open on a figure and go on with a name, each with
+ * nothing beside it, while the next column holds at least as many labels on
+ * other rows. The name is handed over to that column: no column is added.
+ * A column already split, or next to one, is left to the split.
+ */
+function columnsHandingNamesOver(
+	cells: string[][],
+	columns: number,
+	split: Set<number>,
+	needed: number
+): Set<number> {
+	const handed = new Set<number>();
+	for (let column = 0; column + 1 < columns; column++) {
+		if (split.has(column) || split.has(column + 1) || handed.has(column - 1)) continue;
+		const kinds = cells.map((row) => kindOf(row[column]));
+		const beside = cells.map((row) => kindOf(row[column + 1]));
+		const named = kinds.filter((kind) => kind === 'named').length;
+		const numbers = kinds.filter((kind) => kind === 'number').length;
+		const held = kinds.filter((kind) => kind !== 'empty').length;
+		const alone = kinds.every((kind, row) => kind !== 'named' || beside[row] === 'empty');
+		const labelsBeside = beside.filter(
+			(kind, row) => kind === 'label' && kinds[row] !== 'named'
+		).length;
+		if (
+			named >= 3 &&
+			alone &&
+			numbers >= needed &&
+			(named + numbers) * 2 >= held &&
+			labelsBeside >= named
+		)
+			handed.add(column);
+	}
+	return handed;
+}
 
 /**
  * Whether a column is quantities and names once its folded names are counted
@@ -686,12 +746,7 @@ type CellKind = 'empty' | 'named' | 'number' | 'label';
  * a figure and carry on with a name.
  */
 function holdsFoldedNames(column: string[], held: number, needed: number): boolean {
-	const kinds = column.map((text): CellKind => {
-		if (text === '') return 'empty';
-		const parts = leadingFigure(text);
-		if (parts !== null) return NAMED.test(parts.label) ? 'named' : 'label';
-		return isOnlyNumber(text) ? 'number' : 'label';
-	});
+	const kinds = column.map(kindOf);
 	const count = (kind: CellKind): number => kinds.filter((k) => k === kind).length;
 	const named = count('named');
 	if (named < 3) return false;

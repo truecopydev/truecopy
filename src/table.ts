@@ -373,9 +373,11 @@ export interface TableOptions extends OpenOptions {
 	 * geometry sees a gutter inside a run. With this on, a column where enough
 	 * rows open on a whole number, a space and a word is split in two; a number
 	 * followed by a number is never split, so a figure printed in groups stays
-	 * whole. It moves cells, so it arrives as a knob: a reader that split the
-	 * quantity from the name itself keeps its wider cell until its own bench
-	 * says otherwise.
+	 * whole. Where the cut already reads the names in a column of their own,
+	 * right of the quantities, a holding printed on one line hands its name
+	 * over to that column and no column is added. It moves cells, so it
+	 * arrives as a knob: a reader that split the quantity from the name itself
+	 * keeps its wider cell until its own bench says otherwise.
 	 */
 	numberEdges?: boolean;
 	/**

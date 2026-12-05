@@ -171,6 +171,37 @@ describe('leading figures', () => {
 		]);
 	});
 
+	/** Ten folded holdings the cut already reads in two columns, then three printed on one line. */
+	const namesNextDoor = [
+		...Array.from({ length: 10 }, (_, i) => [
+			['', `REPUBLIQUE DE SYLDAVIE ${String(i)},125% 24-`, '', ''],
+			[`${String(i + 1)} 050 000`, '', 'USD', `${String(i + 1)} 989 400`],
+			['', `18/09/203${String(i)}`, '', '']
+		]).flat(),
+		['1 500 000 BORDURIE 3,000% 20-14/02/2031', '', 'USD', '1 489 100'],
+		['1 800 000 BORDURIE 3,000% 22-27/02/2027', '', 'USD', '1 790 200'],
+		['2 050 000 BORDURIE 3,625% 22-27/03/2032', '', 'USD', '2 043 300']
+	];
+
+	it('hands a name to the names column next door, and adds no column', () => {
+		const cells = splitLeadingFigures(namesNextDoor);
+		expect(cells[30]).toEqual(['1 500 000', 'BORDURIE 3,000% 20-14/02/2031', 'USD', '1 489 100']);
+		expect(cells[32]).toEqual(['2 050 000', 'BORDURIE 3,625% 22-27/03/2032', 'USD', '2 043 300']);
+		expect(cells.slice(0, 30)).toEqual(namesNextDoor.slice(0, 30));
+	});
+
+	it('hands nothing over when a name already stands beside one of the quantities', () => {
+		const taken = namesNextDoor.map((row, r) =>
+			r === 31 ? [row[0], 'voir note', row[2], row[3]] : row
+		);
+		expect(splitLeadingFigures(taken)).toEqual(taken);
+	});
+
+	it('hands nothing over for two holdings on one line', () => {
+		const two = namesNextDoor.slice(0, -1);
+		expect(splitLeadingFigures(two)).toEqual(two);
+	});
+
 	it('leaves note references among bare note numbers alone', () => {
 		const notes = [
 			['Ventas', '24 y 30', '1 200'],

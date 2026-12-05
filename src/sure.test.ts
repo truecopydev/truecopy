@@ -374,6 +374,21 @@ describe('sureCellsAcrossSplit', () => {
 		expect(sure).toEqual(new Array(3).fill([false, false, true, true]));
 	});
 
+	it('lets only a sum vouch for a quantity whose name was handed to the next column', () => {
+		const handed: Case = {
+			cut: [200, 300],
+			cells: [['950 000 BORDURIE 3,650% 16-24/09/2031', '', '188 113']],
+			proven: [[true, false, true]],
+			expected: []
+		};
+		const pages = [[['950 000', 'BORDURIE 3,650% 16-24/09/2031', '188 113']]];
+		const welded = { ...reading(handed), proven: [handed.proven] };
+		const none = { pages, proven: [[[false, false, false]]], unfolded: [true] };
+		expect(sureCellsAcrossSplit(welded, none, true)).toEqual([[[false, false, true]]]);
+		const summed = { ...none, proven: [[[true, false, false]]] };
+		expect(sureCellsAcrossSplit(welded, summed, true)).toEqual([[[true, false, true]]]);
+	});
+
 	it('stays silent on an unfolded page that still sets an amount against a label after the split', () => {
 		const still = splitPage(true, NONE);
 		still.pages[0][0][2] = '1.243.200,00 TESMEC SPA';
