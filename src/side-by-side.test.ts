@@ -88,6 +88,25 @@ describe('two tables side by side', () => {
 		expect(Math.max(...page.rows.flatMap((row) => row.items.map((cell) => cell.x)))).toBe(270);
 	});
 
+	it('parts before a right holding whose quantity is wider than any on the left', () => {
+		const page = twoTables();
+		const wide = line(305, 705, '1 162 895 FPT CORP', '229 115', '0,97');
+		const summary = [item('Total net assets', 296, 693), item('100,00', 550, 693)];
+		const wider = pageFrom(1, 595, 842, [...page.items, ...wide, ...summary]);
+		expect(unfoldingOf(page)?.split).toBe(308);
+		expect(unfoldingOf(wider)?.split).toBe(294);
+		const moved = unfolded(wider).page.rows.map((row) => row.items[0].text);
+		expect(moved.slice(-2)).toEqual(['1 162 895 FPT CORP', 'Total net assets']);
+	});
+
+	it('keeps on the left a mark printed after a weight, short of the right table', () => {
+		const page = twoTables();
+		const marked = pageFrom(1, 595, 842, [...page.items, item('*', 297, 740)]);
+		expect(unfoldingOf(marked)?.split).toBe(308);
+		const first = unfolded(marked).page.rows.find((row) => row.items[0].text === LEFT[0][0]);
+		expect(first?.items.map((cell) => cell.text).at(-1)).toBe('*');
+	});
+
 	it('leaves one table with repeated column groups alone', () => {
 		const page = oneTable();
 		expect(unfoldingOf(page)).toBeNull();
