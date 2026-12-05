@@ -385,7 +385,9 @@ export function sureCellsAcrossSplit(
 		return cells.map((row, r) =>
 			row.map((_, c) => {
 				const origin = from[c];
-				const kept = origin !== null && (models[p][r][origin] ?? false);
+				// A quantity whose name was handed to the next column is a cell no model read.
+				const kept =
+					origin !== null && (models[p][r][origin] ?? false) && before[r][origin] === row[c];
 				return (split.proven[p][r][c] && !sumsSilent) || (kept && !silent);
 			})
 		);
