@@ -34,6 +34,16 @@ describe('figure edges', () => {
 		expect(cuts[0]).toBeLessThanOrEqual(337);
 	});
 
+	it('stops when the same cut comes back, as a zero-width item on the edge makes it do', () => {
+		const rows = [
+			row(item('A', 42), item('576', 299), item('x', 317, 0), item('355', 330)),
+			row(item('B', 42), item('828', 299), item('y', 317, 0), item('181', 330)),
+			row(item('C', 42), item('5', 299), item('z', 317, 0), item('9', 330))
+		];
+		const cuts = boundariesFromFigureEdges(rows, [200]);
+		expect(new Set(cuts).size).toBe(cuts.length);
+	});
+
 	it('leaves a number printed in groups of three alone', () => {
 		const rows = [
 			row(item('Paris', 42), item('1', 300), item('358', 309), item('522', 330)),

@@ -9,6 +9,10 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`readTable(file, { figureEdges: true })` no longer turns for ever on a zero-width item.** Two rows that agree on a cut right after a zero-width item put the cut on that item's `x`: both items stayed in one column, and the same cut was found and added again at every turn. A cut found a second time now ends the search. A reading that ended before ends the same way: only the readings that never returned change.
+
 ### Changed
 
 - **`numberEdges` hands a name over to the names column the cut already reads.** Where most names of a bond inventory fold, the quantity stands alone on its row and the name lines open further right: the cut reads two columns there. The few holdings short enough for one line are printed as one run, `950 000 ROMANIA 3,650% 16-24/09/2031`, which starts where quantities start and fell whole into their column; they were too few for the column to be split. A column of bare numbers where three cells or more open on a figure and go on with a name, each with nothing beside it, next to a column holding at least as many labels on other rows, now gives each of those names to that column. No column is added, and only a sum makes such a quantity `sure`. On 200 fund inventory pieces read with `sideBySide`, `figureEdges`, `pairedParentheses` and `numberEdges`, figures read wrong and not vouched for by `sure` go from 35 to 6, and sure figures from 14,139 to 14,326; the bench marks the same 12 wrong. On 5,112 ESEF pages, no reading moves. Only readings that ask for `numberEdges` move.

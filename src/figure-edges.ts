@@ -193,7 +193,9 @@ export function boundariesFromFigureEdges(
 		const cut = columnsOfVoids(voidsOf(perRow, all, starts, needed))
 			.map((voids) => gutterIn(voids, starts.get(voids[0].column) ?? [], perRow, needed))
 			.find((found) => found !== undefined);
-		if (cut === undefined) return cuts;
+		// A cut found again moves nothing: the same voids would answer it for ever.
+		// Measured: a zero-width item on the edge kept `readTable` turning.
+		if (cut === undefined || cuts.includes(cut)) return cuts;
 		cuts.push(cut);
 	}
 }
