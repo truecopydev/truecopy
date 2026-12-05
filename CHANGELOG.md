@@ -9,6 +9,8 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+## [2.0.33] - 2026-12-05
+
 ### Fixed
 
 - **`sideBySide` parts the page before a right table that opens left of where the left margin puts it.** The gutter was read off the left table alone: its margin, moved by the distance between the two headers. A quantity is set flush right, so a right table holding `500,000.00` where the left one holds nothing wider than `12,875.00` starts a few points before that place, and a summary printed under the right table starts further left still. Those items stayed on the left side, each welded to the weight of whatever holding shared its baseline (`0.54 Cash at bank`). An item that starts past the left header and runs across the opening is now the right table's, and the page is parted before it. On 200 fund inventory pieces read with `sideBySide`, `figureEdges`, `pairedParentheses` and `numberEdges`, figures read wrong and not vouched for by `sure` go from 110 to 35: from 69 to 1 on the report the rule was read off, from 6 to 0 on another. `sure` vouches for 14,139 figures, 625 more on that one report, and the bench marks the same 12 wrong. On 5,112 ESEF pages, no reading moves. Only readings that ask for `sideBySide` move.
