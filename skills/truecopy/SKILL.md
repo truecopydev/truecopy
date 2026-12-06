@@ -115,6 +115,14 @@ Three fields decide how you write the rest, and each has a wrong first instinct:
   a sum vouches for the two halves of a split cell.
   Act on a `true`, send a `false` to a second look: `false` is not an error
   found, only a figure nobody vouched for.
+- **`proportions: true`, on fund inventories.** The share of the net assets
+  printed beside each value is held by that value: the net assets are one
+  number for the page, and every row says where they are. With
+  `readTable(file, { proportions: true })`, a percentage whose row agrees
+  with the others counts in `proven` once a sum holds its amount, and in
+  `sure` once anything vouches for it; `proportions` on the result says
+  which columns and rows. Only the percentage is proven, never the amount,
+  and only one printed with two decimals.
 - **`sums: true`, on accounts tables.** A total printed under its terms, or to
   their right, checks the cells it adds up: misread one and the equality
   breaks. `readTable(file, { sums: true })` adds `sums`, the sums that hold

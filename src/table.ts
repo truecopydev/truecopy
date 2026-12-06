@@ -31,6 +31,7 @@ import { cellConfidence } from './confidence.js';
 
 /** The threshold `Table.confidence` is judged against, from the same entry as `readTable`. */
 export { CONFIDENT_ABOVE } from './confidence.js';
+import { provenProportions, withProportions, type Proportion } from './proportions.js';
 import { provenCells, provenSums, type Sum } from './sums.js';
 import { sureCells, sureCellsAcrossSplit } from './sure.js';
 import { unfolded, type Unfolding } from './side-by-side.js';
@@ -158,13 +159,19 @@ export interface Table {
 	sums?: Sum[];
 	/**
 	 * Which figures those sums hold, laid out exactly like `pages`. Only there
-	 * when the `sums` option asked for it.
+	 * when the `sums` or the `proportions` option asked for it; with
+	 * `proportions`, a percentage a proven amount holds is true as well.
 	 *
 	 * `proven[i][j][k]` is true when `pages[i][j][k]` is a term or the total of
 	 * a sum that adds up: misread, it would have broken the sum. `false` is not
 	 * a doubt, it only says no sum on the page vouches for the cell.
 	 */
 	proven?: boolean[][][];
+	/**
+	 * The columns of percentages that a column of proven amounts holds. Only
+	 * there when the `proportions` option asked for it.
+	 */
+	proportions?: Proportion[];
 	/**
 	 * Which figures can be acted on without a second look, laid out exactly
 	 * like `pages`. Only there when the `sure` option asked for it.
@@ -444,6 +451,20 @@ export interface TableOptions extends OpenOptions {
 	 */
 	sums?: boolean;
 	/**
+	 * Look for the percentages an amount holds, into `Table.proportions`, and
+	 * count them in `Table.proven` and in `Table.sure`. Off unless asked for.
+	 *
+	 * A fund inventory prints the share of the net assets beside the value of
+	 * each holding, and the net assets are one number for the page: every row
+	 * says where they are, to the rounding of its percentage. Where five rows
+	 * or more, and four in five of those that set a percentage against an
+	 * amount, agree on one place, a percentage that agrees with them was read
+	 * right. The amount has to be vouched for already: by a sum for `proven`,
+	 * by anything `sure` counts for `sure`. Only the percentage is proven, and
+	 * only one printed with two decimals. It moves no cell.
+	 */
+	proportions?: boolean;
+	/**
 	 * Part two columns of figures the cut left in one cell. Off unless asked for.
 	 *
 	 * A bracket printed apart from its figure fills the gap between two columns
@@ -566,16 +587,33 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 	};
 	if (options.sideBySide) table.sideBySide = cutPages.map(({ unfolding }) => unfolding);
 	if (options.confidence && !options.numberEdges) table.confidence = cellConfidence(table);
-	if (options.sums) {
-		table.sums = provenSums(pages);
-		table.proven = provenCells(pages, table.sums);
+	const wasUnfolded = cutPages.map(({ unfolding }) => unfolding !== null);
+	vouch(table, options, options.numberEdges ? { weldedPages, unfolded: wasUnfolded } : null);
+	return table;
+}
+
+/** What `sums`, `proportions` and `sure` asked for, written into the table. */
+function vouch(
+	table: Table,
+	options: TableOptions,
+	split: { weldedPages: string[][][]; unfolded: boolean[] } | null
+): void {
+	const { pages } = table;
+	const sums = options.sums || options.proportions ? provenSums(pages) : null;
+	const summed = sums ? provenCells(pages, sums) : null;
+	if (options.sums && sums && summed) {
+		table.sums = sums;
+		table.proven = summed;
 	}
 	if (options.sure) {
-		const wasUnfolded = cutPages.map(({ unfolding }) => unfolding !== null);
-		const split = options.numberEdges ? { weldedPages, unfolded: wasUnfolded } : null;
-		table.sure = sureOf(table, options, split);
+		const sure = sureOf(table, summed, options, split);
+		// A percentage is as sure as the amount it is a share of, whoever vouched for that one.
+		table.sure = options.proportions ? withProportions(sure, provenProportions(pages, sure)) : sure;
 	}
-	return table;
+	if (options.proportions && summed) {
+		table.proportions = provenProportions(pages, summed);
+		table.proven = withProportions(summed, table.proportions);
+	}
 }
 
 /**
@@ -584,11 +622,12 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
  */
 function sureOf(
 	table: Table,
+	summed: boolean[][][] | null,
 	options: TableOptions,
 	split: { weldedPages: string[][][]; unfolded: boolean[] } | null
 ): boolean[][][] {
 	const { pages } = table;
-	const proven = table.proven ?? provenCells(pages, provenSums(pages));
+	const proven = summed ?? provenCells(pages, provenSums(pages));
 	const onNewCut = Boolean(options.figureEdges && options.pairedParentheses);
 	if (split === null) return sureCells(table, proven, { onNewCut });
 	const welded = split.weldedPages;
