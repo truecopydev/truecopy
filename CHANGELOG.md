@@ -9,6 +9,8 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+## [2.0.34] - 2026-12-06
+
 ### Changed
 
 - **`numberEdges` hands a name over to the names column the cut already reads.** Where most names of a bond inventory fold, the quantity stands alone on its row and the name lines open further right: the cut reads two columns there. The few holdings short enough for one line are printed as one run, `950 000 ROMANIA 3,650% 16-24/09/2031`, which starts where quantities start and fell whole into their column; they were too few for the column to be split. A column of bare numbers where three cells or more open on a figure and go on with a name, each with nothing beside it, next to a column holding at least as many labels on other rows, now gives each of those names to that column. No column is added, and only a sum makes such a quantity `sure`. On 200 fund inventory pieces read with `sideBySide`, `figureEdges`, `pairedParentheses` and `numberEdges`, figures read wrong and not vouched for by `sure` go from 35 to 6, and sure figures from 14,139 to 14,326; the bench marks the same 12 wrong. On 5,112 ESEF pages, no reading moves. Only readings that ask for `numberEdges` move.
