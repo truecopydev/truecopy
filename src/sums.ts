@@ -316,6 +316,17 @@ export function provenSums(pages: string[][][]): Sum[] {
 	});
 }
 
+/**
+ * The number a cell prints and how many decimals it prints it with, or null
+ * when the cell is not ONE number. A percent sign after it is dropped.
+ */
+export function amountOf(cell: string): { value: number; decimals: number } | null {
+	const text = cell.trim();
+	const read = readCell(text.endsWith('%') ? text.slice(0, -1) : text);
+	if (read === 'empty' || read === 'wall') return null;
+	return { value: read.n / 10 ** read.decimals, decimals: read.decimals };
+}
+
 /** The cells the sums hold, laid out like `pages`: true for a term or a total. */
 export function provenCells(pages: string[][][], sums: Sum[]): boolean[][][] {
 	const proven = pages.map((rows) => rows.map((row) => row.map(() => false)));
