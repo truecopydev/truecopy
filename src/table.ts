@@ -154,7 +154,8 @@ export interface Table {
 	confidence?: (number | null)[][][];
 	/**
 	 * The sums printed on the pages that hold exactly: a total under its terms,
-	 * or right of them. Only there when the `sums` option asked for it.
+	 * or right of them. Only there when the `sums` or the `proportions` option
+	 * asked for it.
 	 */
 	sums?: Sum[];
 	/**
@@ -168,8 +169,9 @@ export interface Table {
 	 */
 	proven?: boolean[][][];
 	/**
-	 * The columns of percentages that a column of proven amounts holds. Only
-	 * there when the `proportions` option asked for it.
+	 * The columns of percentages that a column of amounts a sum holds proves,
+	 * the ones `proven` counts. Only there when the `proportions` option asked
+	 * for it. `sure` may count more of them: it takes any amount it vouches for.
 	 */
 	proportions?: Proportion[];
 	/**
@@ -452,7 +454,8 @@ export interface TableOptions extends OpenOptions {
 	sums?: boolean;
 	/**
 	 * Look for the percentages an amount holds, into `Table.proportions`, and
-	 * count them in `Table.proven` and in `Table.sure`. Off unless asked for.
+	 * count them in `Table.proven` and in `Table.sure`. It looks for the sums
+	 * as `sums` does, `Table.sums` included. Off unless asked for.
 	 *
 	 * A fund inventory prints the share of the net assets beside the value of
 	 * each holding, and the net assets are one number for the page: every row
@@ -601,7 +604,7 @@ function vouch(
 	const { pages } = table;
 	const sums = options.sums || options.proportions ? provenSums(pages) : null;
 	const summed = sums ? provenCells(pages, sums) : null;
-	if (options.sums && sums && summed) {
+	if (sums && summed) {
 		table.sums = sums;
 		table.proven = summed;
 	}

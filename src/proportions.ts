@@ -56,6 +56,8 @@ const SHARE_AGREEING = 0.8;
 const SMALLEST_AMOUNT = 100;
 /** The decimals a percentage is printed with, where this was measured. */
 const DECIMALS = 2;
+/** How many of the smallest unit a percentage prints make one percent. */
+const UNITS = 10 ** DECIMALS;
 /**
  * How far the exact share may be from the hundredths printed, in hundredths:
  * half one either side when rounded, up to one above when cut.
@@ -68,8 +70,8 @@ type Rounding = keyof typeof ROOM;
 function hundredthsOf(cell: string): number | null {
 	const amount = amountOf(cell);
 	if (!amount || amount.decimals !== DECIMALS) return null;
-	const hundredths = Math.round(amount.value * 100);
-	return hundredths >= 1 && hundredths < 10000 ? hundredths : null;
+	const hundredths = Math.round(amount.value * UNITS);
+	return hundredths >= 1 && hundredths < 100 * UNITS ? hundredths : null;
 }
 
 /** Where each row of a pair of columns puts the whole, under one way of rounding. */
@@ -85,7 +87,7 @@ function witnesses(
 		const hundredths = hundredthsOf(row[column] ?? '');
 		const amount = held[r][of] ? amountOf(row[of]) : null;
 		if (hundredths === null || !amount || amount.value < SMALLEST_AMOUNT) return [];
-		const scaled = amount.value * 10000;
+		const scaled = amount.value * 100 * UNITS;
 		return [{ row: r, low: scaled / (hundredths + above), high: scaled / (hundredths + below) }];
 	});
 }

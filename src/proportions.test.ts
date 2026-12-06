@@ -148,7 +148,7 @@ describe('readTable with proportions', () => {
 		const plain = await readTable(file(), { sure: true });
 		const table = await readTable(file(), { proportions: true, sure: true });
 		expect(table.pages).toEqual(plain.pages);
-		expect(table.sums).toBeUndefined();
+		expect(table.sums).toEqual((await readTable(file(), { sums: true })).sums);
 		expect(table.proportions).toHaveLength(1);
 		expect(table.proportions?.[0]).toMatchObject({ column: 2, of: 1 });
 		expect(table.proven?.[0].every((row) => row[1] && row[2])).toBe(true);
