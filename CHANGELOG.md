@@ -9,6 +9,8 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+## [2.0.35] - 2026-12-07
+
 ### Added
 
 - **`proportions`, an option of `readTable`: a percentage is proven by the amount it is a share of.** A fund inventory prints the share of the net assets beside the value of each holding. No sum holds that column, each row being rounded on its own, so `sure` left it to a second look. The net assets are one number for the page, though, and every row says where they are: `1,204,500` printed as `2.47` puts them between `1,204,500 / 2.475 %` and `1,204,500 / 2.465 %`. Where five rows or more, and four in five of those that set a percentage against an amount, agree on one place, a percentage that agrees with them was read right. With the option, `Table.sums` is filled as `sums` fills it, `Table.proportions` says which columns and rows, those percentages count in `Table.proven` once a sum holds their amount, and in `Table.sure` once anything `sure` counts vouches for it. Only the percentage is proven, never the amount, and only one printed with two decimals, rounded or cut. On 201 fund inventory pieces read with `sideBySide`, `figureEdges`, `pairedParentheses`, `numberEdges` and `sure`, sure figures go from 14,386 to 17,506 out of 23,935, 60.10 % to 73.14 %; the bench marks 14 of them wrong against 12, 99.92 % right either way. On 5,112 ESEF pages of accounts, no proportion is found and no answer moves. Off unless asked for: without it `proven`, `sums` and `sure` are what they were, cell for cell, on those pages and on the inventories.
