@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /*
@@ -18,6 +18,14 @@ const advisory = (id: string, name: string, severity = 'high'): object => ({
 });
 
 const PICOMATCH = advisory('GHSA-fc5q-39xc-vjpf', 'picomatch');
+const EXCEPTIONS = [
+	{
+		advisory: 'GHSA-fc5q-39xc-vjpf',
+		package: 'picomatch',
+		reviewBefore: '2026-12-18',
+		why: 'reached through development tools only'
+	}
+];
 
 function audit(
 	vulnerabilities: object,
@@ -25,7 +33,20 @@ function audit(
 ): { out: string; code: number } {
 	const report = join(mkdtempSync(join(tmpdir(), 'truecopy-audit-')), 'report.json');
 	writeFileSync(report, JSON.stringify(raw ?? { vulnerabilities }));
-	const args = ['--report', report, '--today', today, '--fixed', fixed, '--shipped', shipped];
+	const exceptions = join(dirname(report), 'exceptions.json');
+	writeFileSync(exceptions, JSON.stringify(EXCEPTIONS));
+	const args = [
+		'--exceptions',
+		exceptions,
+		'--report',
+		report,
+		'--today',
+		today,
+		'--fixed',
+		fixed,
+		'--shipped',
+		shipped
+	];
 	try {
 		const out = execFileSync(process.execPath, ['scripts/audit.mjs', ...args], {
 			encoding: 'utf8',
