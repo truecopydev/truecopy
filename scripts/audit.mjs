@@ -23,24 +23,18 @@
  *
  * An advisory database that cannot be read fails the run: unknown is not safe.
  *
- * The four flags below replace the outside world, for the test that proves
+ * The five flags below replace the outside world, for the test that proves
  * each way out without waiting for a real advisory: `--report <file>` (the
  * JSON of `npm audit`), `--today <date>`, `--fixed <ids>` (advisories that
- * have a fixed version, or `unreadable`), `--shipped <packages>`.
+ * have a fixed version, or `unreadable`), `--shipped <packages>`,
+ * `--exceptions <file>` (a JSON list shaped as `WRITTEN`).
  */
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 /** One line each. `why` is read by whoever reviews it on `reviewBefore`. */
-const EXCEPTIONS = [
-	{
-		advisory: 'GHSA-fc5q-39xc-vjpf',
-		package: 'picomatch',
-		reviewBefore: '2026-12-18',
-		why: 'reached through vitest, vite and knip only, whose glob patterns come from this repository and never from outside input; every published version is affected, so there is nothing to upgrade to'
-	}
-];
+const WRITTEN = [];
 
 const flag = (name) => {
 	const at = process.argv.indexOf(`--${name}`);
@@ -158,6 +152,8 @@ async function refusal(advisory, exception, today) {
 	return null;
 }
 
+const given = flag('exceptions');
+const EXCEPTIONS = given === null ? WRITTEN : JSON.parse(readFileSync(given, 'utf8'));
 const today = flag('today') ?? new Date().toISOString().slice(0, 10);
 const advisories = seriousAdvisories(JSON.parse(auditReport()));
 const failures = [];
