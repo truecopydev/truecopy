@@ -91,6 +91,10 @@ describe('the protocol', () => {
 		expect(result.supportedVersions).toContain('2025-06-18');
 		expect(result.capabilities).toEqual({ tools: { listChanged: false } });
 		expect(result.instructions).toContain('check_citations');
+		// Measured on 50 tasks: a host that hides the tools behind a search shows the
+		// model these sentences and no description. They have to say when to call.
+		expect(result.instructions).toMatch(/^Call truecopy before a figure/);
+		expect(result.instructions).toContain('even when the task is only to summarise');
 		expect(result.cacheScope).toBe('public');
 	});
 
@@ -176,6 +180,13 @@ describe('every tool description', () => {
 		expect(amounts.description).toContain('reliable only means nothing looked wrong');
 		expect(dates.description).toContain('STATED, never guessed');
 		expect(check.description).toContain('NOWHERE else');
+	});
+
+	it('opens on when to call it, where a model chooses between reading and checking', () => {
+		const [read, , , , verify] = TOOLS;
+		expect(verify.description).toMatch(/^Call this before you quote, store, reformat or pass on/);
+		expect(read.description).toMatch(/^Call this when you need the rows or the figures/);
+		expect(read.description).toContain('call verify_values instead');
 	});
 
 	it('declares itself read-only and closed, because it is both', () => {
