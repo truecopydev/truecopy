@@ -9,6 +9,8 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+## [2.0.36] - 2026-12-14
+
 ### Changed
 
 - **The MCP server says when to call it, and no longer only what each tool answers.** The server instructions, and the descriptions of `verify_values` and `read_table`, now open on the moment of the call: before a figure somebody else read from a document is quoted, stored or passed on, even when the task is only to summarise or reformat it. Measured on 50 tasks that hand a model two figures taken from a financial PDF, half of them with one wrong digit, and 15 tasks that call for no check. A small model shown the descriptions alone called `verify_values` on 43 of the 50 before and on 48 after. A model whose host hides the tools behind a search, and shows the instructions, called it on 49 before and on 50 after. No model called it on any of the 15 other tasks, before or after. No tool changes its name, its input or its answer.
