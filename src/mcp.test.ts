@@ -193,8 +193,9 @@ describe('every tool description', () => {
 	it('offers the check a second time under a name that says when to call it', async () => {
 		// A client that defers its tools shows the names alone: the moment has
 		// to be readable there, and the first name stays for clients in place.
-		const [, , , , verify, named] = TOOLS;
-		expect(named.name).toBe('verify_ocr_or_extracted_figures_before_use');
+		const byName = (name: string) => TOOLS.filter((tool) => tool.name === name);
+		const [verify] = byName('verify_values');
+		const [named] = byName('verify_ocr_or_extracted_figures_before_use');
 		expect(named.description.startsWith(verify.description)).toBe(true);
 		expect(named.inputSchema).toBe(verify.inputSchema);
 		const args = { path: '/a.csv', values: [{ label: 'Revenue', value: '1200' }] };
