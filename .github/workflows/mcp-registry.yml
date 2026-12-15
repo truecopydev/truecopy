@@ -65,7 +65,9 @@ jobs:
             echo "::error::package.json $declared, server.json $entry - one of them is wrong."
             exit 1
           fi
-          for attempt in 1 2 3 4 5 6; do
+          # npm answers the publish with 202 and takes its time: 2.0.37 was
+          # served five minutes after, two more than this loop used to wait.
+          for attempt in $(seq 1 24); do
             served=$(npm view "$name@$declared" version 2>/dev/null || true)
             [ "$served" = "$declared" ] && break
             echo "npm does not serve $name@$declared yet (attempt $attempt)"; sleep 30
@@ -105,7 +107,9 @@ jobs:
         run: |
           name=$(node -p "encodeURIComponent(require('./server.json').name)")
           version=$(node -p "require('./server.json').version")
-          for attempt in 1 2 3 4 5 6; do
+          # npm answers the publish with 202 and takes its time: 2.0.37 was
+          # served five minutes after, two more than this loop used to wait.
+          for attempt in $(seq 1 24); do
             curl --proto '=https' --tlsv1.2 -fsS "https://registry.modelcontextprotocol.io/v0/servers/$name/versions/$version" > entry.json && break
             echo "not listed yet (attempt $attempt)"; sleep 10
           done
