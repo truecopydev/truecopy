@@ -9,6 +9,10 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+### Added
+
+- **`verify_ocr_or_extracted_figures_before_use`, the MCP check under a name that says when to call it.** A client that defers its tools shows a model their names and nothing else until it searches for one, and may not show the server instructions either. There, a model handed two figures somebody else read from a PDF searched for a check on 29 of 50 tasks, and never when the figures came labelled as the output of an extraction API or of an OCR. With the second name in the list it did on 50 of 50, and on 49 of 50 tasks worded in ways the name was not chosen against (31 without it), with no call on the 15 tasks that need none. It is the same tool as `verify_values`, with the same arguments and the same answers; `verify_values` keeps its name, so a client in place changes nothing.
+
 ## [2.0.36] - 2026-12-14
 
 ### Changed

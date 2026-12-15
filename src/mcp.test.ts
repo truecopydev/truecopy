@@ -108,7 +108,7 @@ describe('the protocol', () => {
 		});
 	});
 
-	it('lists the five tools, with how long the list may be held', async () => {
+	it('lists the six tools, with how long the list may be held', async () => {
 		const result = (await ask('tools/list'))?.result as {
 			tools: { name: string }[];
 			ttlMs: number;
@@ -118,7 +118,8 @@ describe('the protocol', () => {
 			'find_amounts',
 			'find_dates',
 			'check_citations',
-			'verify_values'
+			'verify_values',
+			'verify_ocr_or_extracted_figures_before_use'
 		]);
 		expect(result.ttlMs).toBeGreaterThan(0);
 	});
@@ -187,6 +188,23 @@ describe('every tool description', () => {
 		expect(verify.description).toMatch(/^Call this before you quote, store, reformat or pass on/);
 		expect(read.description).toMatch(/^Call this when you need the rows or the figures/);
 		expect(read.description).toContain('call verify_values instead');
+	});
+
+	it('offers the check a second time under a name that says when to call it', async () => {
+		// A client that defers its tools shows the names alone: the moment has
+		// to be readable there, and the first name stays for clients in place.
+		const byName = (name: string) => TOOLS.filter((tool) => tool.name === name);
+		const [verify] = byName('verify_values');
+		const [named] = byName('verify_ocr_or_extracted_figures_before_use');
+		expect(named.description.startsWith(verify.description)).toBe(true);
+		expect(named.inputSchema).toBe(verify.inputSchema);
+		const args = { path: '/a.csv', values: [{ label: 'Revenue', value: '1200' }] };
+		const capabilities = serving(pasted('a.csv', 'Label;2024;2023\nRevenue;1200;1100'));
+		const first = await call('verify_values', args, capabilities);
+		const second = await call(named.name, args, capabilities);
+		expect(second).toEqual(first);
+		expect(second.content[0].text).toContain('1 confirmed');
+		expect(second.isError).toBeFalsy();
 	});
 
 	it('declares itself read-only and closed, because it is both', () => {

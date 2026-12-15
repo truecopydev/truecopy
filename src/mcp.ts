@@ -244,7 +244,7 @@ const READ_ONLY = {
  * because a plausible table nobody checks is worse than no table, and a model
  * that reads "reads tables from PDFs" and stops has learnt the opposite.
  */
-export const TOOLS = [
+const READERS = [
 	{
 		name: 'read_table',
 		title: 'Read a table out of a document',
@@ -499,80 +499,104 @@ export const TOOLS = [
 			required: ['file', 'verdict', 'checked', 'carried', 'records']
 		}),
 		annotations: READ_ONLY
-	},
-	{
-		name: 'verify_values',
-		title: 'Check what another reader says the document prints',
-		description:
-			"Call this before you quote, store, reformat or pass on a figure that someone or something else read from a document on this machine - a vision model, an OCR, an extraction API, a script, the user - even when the task is only to summarise, tabulate or forward it: a misread digit looks exactly like a right one, and nothing in the value says which it is. It checks the values against the file without reading in the other reader's place. Each value is claimed under the label of its row and gets one of three answers. confirmed: a row that label names prints the figure. contradicted: the rows that label names print other figures, and every one of them was read with confidence. not-found: neither - this reading cannot vouch for the value and does not say it is wrong, so check it by eye. A contradiction is only pronounced from cells read surely, which is why a doubtful row answers not-found. A value sent without a label can only be found somewhere on the page, a much smaller claim. What this cannot see is the column: a figure confirmed on its row may still be last year's.",
-		inputSchema: {
-			type: 'object',
-			properties: {
-				path: PATH_FIELD,
-				values: {
-					type: 'array',
-					minItems: 1,
-					maxItems: MAXIMUM_VALUES,
-					description: 'The values the other reader returned.',
-					items: {
-						type: 'object',
-						properties: {
-							value: {
-								type: ['string', 'number'],
-								description:
-									'The value. A JSON number is a figure; a string is a figure when it holds a digit and no letter, and words otherwise.'
-							},
-							label: {
-								type: 'string',
-								description: 'The words that name its row, as the other reader read them.'
-							},
-							page: { type: 'integer', minimum: 1, description: 'The page it was read from.' }
+	}
+] as const;
+
+/** The check of what another reader returned, listed under two names below. */
+const VERIFY_VALUES = {
+	name: 'verify_values',
+	title: 'Check what another reader says the document prints',
+	description:
+		"Call this before you quote, store, reformat or pass on a figure that someone or something else read from a document on this machine - a vision model, an OCR, an extraction API, a script, the user - even when the task is only to summarise, tabulate or forward it: a misread digit looks exactly like a right one, and nothing in the value says which it is. It checks the values against the file without reading in the other reader's place. Each value is claimed under the label of its row and gets one of three answers. confirmed: a row that label names prints the figure. contradicted: the rows that label names print other figures, and every one of them was read with confidence. not-found: neither - this reading cannot vouch for the value and does not say it is wrong, so check it by eye. A contradiction is only pronounced from cells read surely, which is why a doubtful row answers not-found. A value sent without a label can only be found somewhere on the page, a much smaller claim. What this cannot see is the column: a figure confirmed on its row may still be last year's.",
+	inputSchema: {
+		type: 'object',
+		properties: {
+			path: PATH_FIELD,
+			values: {
+				type: 'array',
+				minItems: 1,
+				maxItems: MAXIMUM_VALUES,
+				description: 'The values the other reader returned.',
+				items: {
+					type: 'object',
+					properties: {
+						value: {
+							type: ['string', 'number'],
+							description:
+								'The value. A JSON number is a figure; a string is a figure when it holds a digit and no letter, and words otherwise.'
 						},
-						required: ['value'],
-						additionalProperties: false
-					}
-				},
-				written: {
-					type: 'string',
-					enum: ['.', ','],
-					description:
-						"The decimal mark the claimed strings are written with, when it is not the document's: a model asked for JSON writes 1234.5 for a page printing 1 234,5."
-				},
-				maximumPages: PAGES_FIELD,
-				digest: DIGEST_FIELD
-			},
-			required: ['path', 'values'],
-			additionalProperties: false
-		},
-		outputSchema: answerOrRefusal({
-			properties: {
-				file: { type: 'string' },
-				digest: { type: 'string' },
-				verdict: VERDICT_FIELD,
-				checked: { type: 'integer' },
-				confirmed: { type: 'integer' },
-				contradicted: { type: 'integer' },
-				notFound: { type: 'integer' },
-				values: {
-					type: 'array',
-					items: {
-						type: 'object',
-						properties: {
-							value: { type: 'string' },
-							label: { type: 'string' },
-							standing: { type: 'string', enum: ['confirmed', 'contradicted', 'not-found'] },
-							labelled: { type: 'boolean' },
-							page: { type: 'integer' },
-							row: { type: 'integer' },
-							printed: { type: 'array', items: { type: 'string' } }
+						label: {
+							type: 'string',
+							description: 'The words that name its row, as the other reader read them.'
 						},
-						required: ['value', 'standing', 'labelled']
-					}
+						page: { type: 'integer', minimum: 1, description: 'The page it was read from.' }
+					},
+					required: ['value'],
+					additionalProperties: false
 				}
 			},
-			required: ['file', 'verdict', 'checked', 'confirmed', 'contradicted', 'notFound', 'values']
-		}),
-		annotations: READ_ONLY
+			written: {
+				type: 'string',
+				enum: ['.', ','],
+				description:
+					"The decimal mark the claimed strings are written with, when it is not the document's: a model asked for JSON writes 1234.5 for a page printing 1 234,5."
+			},
+			maximumPages: PAGES_FIELD,
+			digest: DIGEST_FIELD
+		},
+		required: ['path', 'values'],
+		additionalProperties: false
+	},
+	outputSchema: answerOrRefusal({
+		properties: {
+			file: { type: 'string' },
+			digest: { type: 'string' },
+			verdict: VERDICT_FIELD,
+			checked: { type: 'integer' },
+			confirmed: { type: 'integer' },
+			contradicted: { type: 'integer' },
+			notFound: { type: 'integer' },
+			values: {
+				type: 'array',
+				items: {
+					type: 'object',
+					properties: {
+						value: { type: 'string' },
+						label: { type: 'string' },
+						standing: { type: 'string', enum: ['confirmed', 'contradicted', 'not-found'] },
+						labelled: { type: 'boolean' },
+						page: { type: 'integer' },
+						row: { type: 'integer' },
+						printed: { type: 'array', items: { type: 'string' } }
+					},
+					required: ['value', 'standing', 'labelled']
+				}
+			}
+		},
+		required: ['file', 'verdict', 'checked', 'confirmed', 'contradicted', 'notFound', 'values']
+	}),
+	annotations: READ_ONLY
+} as const;
+
+/**
+ * `verify_values` once more, under a name that says WHEN to call it.
+ *
+ * A client that defers its tools shows a model their names and nothing else
+ * until it searches, and may not show the server instructions either. Played
+ * on 50 tasks handing a model two figures somebody else read from a PDF, the
+ * name `verify_values` alone was searched for on 29; this one on 50, and on 49
+ * of 50 wordings it had never met against 31, with no call on the 15 tasks
+ * that need none. The first name stays: clients in place call it.
+ */
+const VERIFY_BEFORE_USE = 'verify_ocr_or_extracted_figures_before_use';
+
+export const TOOLS = [
+	...READERS,
+	VERIFY_VALUES,
+	{
+		...VERIFY_VALUES,
+		name: VERIFY_BEFORE_USE,
+		description: `${VERIFY_VALUES.description} The same check as verify_values, same arguments and same answers.`
 	}
 ] as const;
 
@@ -1215,7 +1239,8 @@ const RUNNERS: Record<
 	find_amounts: runFindAmounts,
 	find_dates: runFindDates,
 	check_citations: runCheckCitations,
-	verify_values: runVerifyValues
+	verify_values: runVerifyValues,
+	[VERIFY_BEFORE_USE]: runVerifyValues
 };
 
 /**
