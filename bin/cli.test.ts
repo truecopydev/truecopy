@@ -144,7 +144,8 @@ describe('npx truecopy mcp', () => {
 			'find_amounts',
 			'find_dates',
 			'check_citations',
-			'verify_values'
+			'verify_values',
+			'verify_ocr_or_extracted_figures_before_use'
 		]);
 	});
 });

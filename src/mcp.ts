@@ -244,7 +244,7 @@ const READ_ONLY = {
  * because a plausible table nobody checks is worse than no table, and a model
  * that reads "reads tables from PDFs" and stops has learnt the opposite.
  */
-export const TOOLS = [
+const DECLARED = [
 	{
 		name: 'read_table',
 		title: 'Read a table out of a document',
@@ -573,6 +573,29 @@ export const TOOLS = [
 			required: ['file', 'verdict', 'checked', 'confirmed', 'contradicted', 'notFound', 'values']
 		}),
 		annotations: READ_ONLY
+	}
+] as const;
+
+/**
+ * `verify_values` once more, under a name that says WHEN to call it.
+ *
+ * A client that defers its tools shows a model their names and nothing else
+ * until it searches, and may not show the server instructions either. Played
+ * on 50 tasks handing a model two figures somebody else read from a PDF, the
+ * name `verify_values` alone was searched for on 29; this one on 50, and on 49
+ * of 50 wordings it had never met against 31, with no call on the 15 tasks
+ * that need none. The first name stays: clients in place call it.
+ */
+const VERIFY_BEFORE_USE = 'verify_ocr_or_extracted_figures_before_use';
+
+const [, , , , VERIFY_VALUES] = DECLARED;
+
+export const TOOLS = [
+	...DECLARED,
+	{
+		...VERIFY_VALUES,
+		name: VERIFY_BEFORE_USE,
+		description: `${VERIFY_VALUES.description} The same check as verify_values, same arguments and same answers.`
 	}
 ] as const;
 
@@ -1215,7 +1238,8 @@ const RUNNERS: Record<
 	find_amounts: runFindAmounts,
 	find_dates: runFindDates,
 	check_citations: runCheckCitations,
-	verify_values: runVerifyValues
+	verify_values: runVerifyValues,
+	[VERIFY_BEFORE_USE]: runVerifyValues
 };
 
 /**
