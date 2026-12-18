@@ -9,6 +9,10 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`verifyValues` confirms no positive figure from a negative whose brackets sit in the cells around it.** `1 384` between a `(` cell and a `)` cell, or before a cell opening on `)`, counted no bracket and was confirmed positive; and a cell like `200 ) ( 300` counted its brackets even while pairing none. A cell must now pair its own brackets, and no neighbour may hold one that reaches into it.
+
 ## [2.0.38] - 2026-12-18
 
 ### Fixed

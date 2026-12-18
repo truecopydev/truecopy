@@ -325,6 +325,28 @@ describe('verifyValues', () => {
 		expect(checked).toEqual({ standing: 'not-found', labelled: true, page: 1, row: 1 });
 	});
 
+	// Codex review of truecopy#190, findings 1 and 2.
+	it('confirms no positive figure whose brackets stand in the cells around it', () => {
+		for (const torn of [
+			['Costs', '1 384', ')'],
+			['Costs', '(', '1 384', ')']
+		]) {
+			const [checked] = verifyValues(
+				reading([torn], [torn.map((_, i) => (i === 0 ? null : SURE))]),
+				[{ label: 'Costs', value: '1 384' }]
+			);
+			expect(checked.standing, torn.join(' | ')).not.toBe('confirmed');
+		}
+	});
+
+	it('confirms nothing from a cell whose brackets count even but pair nothing', () => {
+		const torn = [['Costs', '( 100', '200 ) ( 300', '400 )']];
+		const [checked] = verifyValues(reading(torn, [[null, SURE, SURE, SURE]]), [
+			{ label: 'Costs', value: '300' }
+		]);
+		expect(checked.standing).not.toBe('confirmed');
+	});
+
 	it('gives no place to a cell the cut has no zone for', () => {
 		// With `numberEdges` a row is wider than its cut: the figure is there,
 		// and no rectangle is invented for it.
