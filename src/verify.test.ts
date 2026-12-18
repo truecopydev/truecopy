@@ -341,6 +341,23 @@ describe('verifyValues', () => {
 		});
 	});
 
+	it('does not let a label ending on a digit name the row of a longer number', () => {
+		const scopes = [
+			['Scope 10', '500', '400'],
+			['Scope 1', '120', '110']
+		];
+		const both = [
+			[null, SURE, SURE],
+			[null, SURE, SURE]
+		];
+		const [ten, one] = verifyValues(reading(scopes, both), [
+			{ label: 'Scope 1', value: 500 },
+			{ label: 'Scope 1', value: 120 }
+		]);
+		expect(ten.standing).not.toBe('confirmed');
+		expect(one).toMatchObject({ standing: 'confirmed', row: 2 });
+	});
+
 	it('looks a label of figures alone up as words', () => {
 		const years = [
 			['2024', '10', '20'],
