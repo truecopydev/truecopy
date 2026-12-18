@@ -329,7 +329,8 @@ describe('verifyValues', () => {
 	it('confirms no positive figure whose brackets stand in the cells around it', () => {
 		for (const torn of [
 			['Costs', '1 384', ')'],
-			['Costs', '(', '1 384', ')']
+			['Costs', '(', '1 384', ')'],
+			['Costs', '(', '', '1 384', '', ')']
 		]) {
 			const [checked] = verifyValues(
 				reading([torn], [torn.map((_, i) => (i === 0 ? null : SURE))]),

@@ -184,7 +184,20 @@ const CLOSES_AT_ITS_START = /^\s*\)/;
  * between holds a negative the cut tore, and reads positive.
  */
 const tornByANeighbour = (cells: readonly string[], at: number): boolean =>
-	OPENS_AT_ITS_END.test(cells[at - 1] ?? '') || CLOSES_AT_ITS_START.test(cells[at + 1] ?? '');
+	OPENS_AT_ITS_END.test(nearestWritten(cells, at, -1)) ||
+	CLOSES_AT_ITS_START.test(nearestWritten(cells, at, 1));
+
+/**
+ * The nearest cell on one side that prints something: empty cells between a
+ * bracket and its figure hid the tear (Codex review of truecopy#192).
+ */
+function nearestWritten(cells: readonly string[], at: number, step: -1 | 1): string {
+	for (let i = at + step; i >= 0 && i < cells.length; i += step) {
+		const cell = cells[i] as string;
+		if (cell.trim() !== '') return cell;
+	}
+	return '';
+}
 
 /** The cell of a row that prints the figure, or -1. Never read across two cells. */
 function cellPrinting(line: Line, sought: string, lookup: Lookup): number {
