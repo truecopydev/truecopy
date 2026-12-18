@@ -9,6 +9,8 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+## [2.0.38] - 2026-12-18
+
 ### Fixed
 
 - **`verifyValues` no longer confirms half of a torn negative, nor contradicts across a lone bracket.** When the cut tears `( 1,384 )` into `( 1,384` and `)`, the first cell read as a positive 1,384 and confirmed that wrong sign. A cell whose brackets do not balance now confirms nothing, and a bracket alone in its cell marks the row as unsure, so it contradicts nothing either: both answer `not-found`.
