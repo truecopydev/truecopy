@@ -165,13 +165,37 @@ function figuresIn(cell: string): string[] {
 	});
 }
 
+/** Whether a cell's brackets pair within it: none closes before it opens, none stays open. */
+function pairsItsBrackets(cell: string): boolean {
+	let depth = 0;
+	for (const sign of cell) {
+		if (sign === '(') depth += 1;
+		else if (sign === ')' && --depth < 0) return false;
+	}
+	return depth === 0;
+}
+
+const OPENS_AT_ITS_END = /\(\s*$/;
+const CLOSES_AT_ITS_START = /^\s*\)/;
+
+/**
+ * Whether a bracket of a neighbouring cell reaches into this one: `(` left
+ * open at the end of the cell before, or `)` opening the cell after. The cell
+ * between holds a negative the cut tore, and reads positive.
+ */
+const tornByANeighbour = (cells: readonly string[], at: number): boolean =>
+	OPENS_AT_ITS_END.test(cells[at - 1] ?? '') || CLOSES_AT_ITS_START.test(cells[at + 1] ?? '');
+
 /** The cell of a row that prints the figure, or -1. Never read across two cells. */
 function cellPrinting(line: Line, sought: string, lookup: Lookup): number {
 	// A cell whose bracket closes in the next one holds half a negative: what
-	// it reads, positive, is not what the page prints.
+	// it reads, positive, is not what the page prints. Counting the brackets
+	// was not enough: `200 ) ( 300` counts even and pairs nothing, and
+	// `1 384` between `(` and `)` counts none (Codex review of truecopy#190).
 	return line.cells.findIndex(
-		(cell) =>
-			count(cell, '(') === count(cell, ')') &&
+		(cell, at) =>
+			pairsItsBrackets(cell) &&
+			!tornByANeighbour(line.cells, at) &&
 			figuresIn(cell).some((raw) => readDecimal(raw, lookup.mark, lookup.brackets) === sought)
 	);
 }
