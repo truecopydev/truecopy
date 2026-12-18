@@ -9,6 +9,11 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`verifyValues` no longer confirms half of a torn negative, nor contradicts across a lone bracket.** When the cut tears `( 1,384 )` into `( 1,384` and `)`, the first cell read as a positive 1,384 and confirmed that wrong sign. A cell whose brackets do not balance now confirms nothing, and a bracket alone in its cell marks the row as unsure, so it contradicts nothing either: both answer `not-found`.
+- **A label ending on a digit no longer names the row of a longer number.** `Scope 1` named the row `Scope 10` too, because the figures of a row are glued to its label once spaces are dropped. Such a label now has to end where a cell ends; a row that does not split it there is still looked up as words, which may confirm and never contradict.
+
 ## [2.0.37] - 2026-12-15
 
 ### Added

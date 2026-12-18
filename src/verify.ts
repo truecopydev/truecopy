@@ -167,8 +167,12 @@ function figuresIn(cell: string): string[] {
 
 /** The cell of a row that prints the figure, or -1. Never read across two cells. */
 function cellPrinting(line: Line, sought: string, lookup: Lookup): number {
-	return line.cells.findIndex((cell) =>
-		figuresIn(cell).some((raw) => readDecimal(raw, lookup.mark, lookup.brackets) === sought)
+	// A cell whose bracket closes in the next one holds half a negative: what
+	// it reads, positive, is not what the page prints.
+	return line.cells.findIndex(
+		(cell) =>
+			count(cell, '(') === count(cell, ')') &&
+			figuresIn(cell).some((raw) => readDecimal(raw, lookup.mark, lookup.brackets) === sought)
 	);
 }
 
@@ -214,10 +218,13 @@ function figuresOf(line: Line, table: Table): { printed: string[]; allSure: bool
 	const printed: string[] = [];
 	let allSure = true;
 	line.cells.forEach((cell, at) => {
+		// A bracket alone in its cell is the end of a negative torn from the
+		// cell before: the row was cut wrong even where no digit shows it.
+		if (misread(cell)) allSure = false;
 		const found = figuresIn(cell);
 		if (found.length === 0) return;
 		printed.push(...found.map((raw) => raw.trim()));
-		if (misread(cell) || !sure(line, at, table)) allSure = false;
+		if (!sure(line, at, table)) allSure = false;
 	});
 	return { printed, allSure };
 }
@@ -325,6 +332,11 @@ const NOT_WRITTEN = /[^\p{L}\p{N}]+/gu;
 const LEADING_NOTE = /^\p{N}+/u;
 const OPENS_ON_A_LETTER = /^\p{L}/u;
 const SHORTEST_LABEL = 3;
+const ENDS_ON_A_DIGIT = /\p{N}$/u;
+
+/** Whether the first cells of a row, and no part of the next, spell the label. */
+const endsOnACell = (cells: string[], sought: string): boolean =>
+	cells.some((_, last) => squashed(cells.slice(0, last + 1).join('')) === sought);
 
 /**
  * A text as its letters and digits alone, without the note number it opens on.
@@ -361,7 +373,11 @@ function namedBy(scope: Line[], label: string): { rows: Line[]; opening: boolean
 	if (sought.length < SHORTEST_LABEL) return { rows: [], opening: false };
 	const opening = scope.filter((line) => {
 		const row = squashed(line.cells.join(''));
-		return row.startsWith(sought) && !OPENS_ON_A_LETTER.test(row.slice(sought.length));
+		if (!row.startsWith(sought)) return false;
+		// A label ending on a digit must end where a cell does: `Scope 1` would
+		// otherwise name `Scope 10`, its figures glued on by the squash.
+		if (ENDS_ON_A_DIGIT.test(sought)) return endsOnACell(line.cells, sought);
+		return !OPENS_ON_A_LETTER.test(row.slice(sought.length));
 	});
 	if (opening.length > 0) return { rows: opening, opening: true };
 	return {
