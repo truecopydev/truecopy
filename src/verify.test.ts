@@ -307,6 +307,24 @@ describe('verifyValues', () => {
 		expect(checked).toEqual({ standing: 'not-found', labelled: true, page: 1, row: 1 });
 	});
 
+	it('confirms no positive figure from a negative the cut tore in two', () => {
+		// ( 1,384 then ) : the first half reads 1,384, the page prints -1,384.
+		const torn = [['Inventories', '( 1,384', ')']];
+		const [checked] = verifyValues(reading(torn, [[null, SURE, SURE]]), [
+			{ label: 'Inventories', value: '1,384' }
+		]);
+		expect(checked.standing).not.toBe('confirmed');
+	});
+
+	it('contradicts nothing from a row whose lone bracket shows a tear', () => {
+		// The closing bracket stands alone: the figure before it lost its sign.
+		const torn = [['Costs', '1 384', ')']];
+		const [checked] = verifyValues(reading(torn, [[null, SURE, null]]), [
+			{ label: 'Costs', value: '(1 384)' }
+		]);
+		expect(checked).toEqual({ standing: 'not-found', labelled: true, page: 1, row: 1 });
+	});
+
 	it('gives no place to a cell the cut has no zone for', () => {
 		// With `numberEdges` a row is wider than its cut: the figure is there,
 		// and no rectangle is invented for it.

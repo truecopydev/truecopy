@@ -167,8 +167,12 @@ function figuresIn(cell: string): string[] {
 
 /** The cell of a row that prints the figure, or -1. Never read across two cells. */
 function cellPrinting(line: Line, sought: string, lookup: Lookup): number {
-	return line.cells.findIndex((cell) =>
-		figuresIn(cell).some((raw) => readDecimal(raw, lookup.mark, lookup.brackets) === sought)
+	// A cell whose bracket closes in the next one holds half a negative: what
+	// it reads, positive, is not what the page prints.
+	return line.cells.findIndex(
+		(cell) =>
+			count(cell, '(') === count(cell, ')') &&
+			figuresIn(cell).some((raw) => readDecimal(raw, lookup.mark, lookup.brackets) === sought)
 	);
 }
 
@@ -214,10 +218,13 @@ function figuresOf(line: Line, table: Table): { printed: string[]; allSure: bool
 	const printed: string[] = [];
 	let allSure = true;
 	line.cells.forEach((cell, at) => {
+		// A bracket alone in its cell is the end of a negative torn from the
+		// cell before: the row was cut wrong even where no digit shows it.
+		if (misread(cell)) allSure = false;
 		const found = figuresIn(cell);
 		if (found.length === 0) return;
 		printed.push(...found.map((raw) => raw.trim()));
-		if (misread(cell) || !sure(line, at, table)) allSure = false;
+		if (!sure(line, at, table)) allSure = false;
 	});
 	return { printed, allSure };
 }
