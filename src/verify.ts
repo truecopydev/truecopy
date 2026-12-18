@@ -193,7 +193,8 @@ const tornByANeighbour = (cells: readonly string[], at: number): boolean =>
  */
 function nearestWritten(cells: readonly string[], at: number, step: -1 | 1): string {
 	for (let i = at + step; i >= 0 && i < cells.length; i += step) {
-		if ((cells[i] ?? '').trim() !== '') return cells[i] ?? '';
+		const cell = cells[i] as string;
+		if (cell.trim() !== '') return cell;
 	}
 	return '';
 }
