@@ -6,6 +6,7 @@ means and when one is published is [RELEASING.md](RELEASING.md).
 
 Entries land here under `## [Unreleased]`, with no version and no date. A
 release PR is what stamps them.
+- **Empty cells between a bracket and its figure no longer hide the tear.** `['Costs', '(', '', '1 384', '', ')']` still confirmed a positive 1,384: the neighbours looked at were the adjacent cells only. The nearest cell that prints something is read on each side.
 
 ## [Unreleased]
 
