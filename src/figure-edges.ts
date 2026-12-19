@@ -192,7 +192,9 @@ export function boundariesFromFigureEdges(
 		const starts = cellStarts(perRow, all);
 		const cut = columnsOfVoids(voidsOf(perRow, all, starts, needed))
 			.map((voids) => gutterIn(voids, starts.get(voids[0].column) ?? [], perRow, needed))
-			.find((found) => found !== undefined);
+			// A cut already taken moves nothing and would be found for ever: a
+			// zero-width item on the edge keeps its voids open. The next column is asked.
+			.find((found) => found !== undefined && !cuts.includes(found));
 		if (cut === undefined) return cuts;
 		cuts.push(cut);
 	}

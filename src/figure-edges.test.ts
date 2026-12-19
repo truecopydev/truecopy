@@ -34,6 +34,30 @@ describe('figure edges', () => {
 		expect(cuts[0]).toBeLessThanOrEqual(337);
 	});
 
+	it('asks the next column when a zero-width item on the edge brings the same cut back', () => {
+		const zero = item('k', 400, 0);
+		const rows = [
+			row(
+				item('Net profit', 42),
+				...bracketed('7,604', 299),
+				item('3,372', 337),
+				zero,
+				item('1', 420)
+			),
+			row(item('Depreciation', 42), item('576', 299), item('355', 337), zero, item('2', 420)),
+			row(item('Income tax', 42), ...bracketed('182', 299), item('481', 337), zero, item('3', 420)),
+			row(item('Goodwill', 42), item('5,683', 299), item('-', 337, 4), zero, item('4', 420)),
+			row(
+				item('Prepayments', 42),
+				item('828', 299),
+				...bracketed('1,373', 337),
+				zero,
+				item('5', 420)
+			)
+		];
+		expect(boundariesFromFigureEdges(rows, [200])).toEqual([400, 337]);
+	});
+
 	it('leaves a number printed in groups of three alone', () => {
 		const rows = [
 			row(item('Paris', 42), item('1', 300), item('358', 309), item('522', 330)),

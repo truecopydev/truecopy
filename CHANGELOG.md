@@ -17,6 +17,8 @@ release PR is what stamps them.
 
 ### Fixed
 
+- **`readTable(file, { figureEdges: true })` no longer turns for ever on a zero-width item.** Rows that agree on a cut right on a zero-width item kept both sides in one column, and the same cut was found and added again at every turn. A cut already taken is now passed over and the next column of voids is asked. Only the readings that never returned change.
+
 - **`verifyValues` confirms no positive figure from a negative whose brackets sit in the cells around it.** `1 384` between a `(` cell and a `)` cell, or before a cell opening on `)`, counted no bracket and was confirmed positive; and a cell like `200 ) ( 300` counted its brackets even while pairing none. A cell must now pair its own brackets, and no neighbour may hold one that reaches into it.
 
 ## [2.0.38] - 2026-12-18
