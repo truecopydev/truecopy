@@ -11,6 +11,10 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+### Documentation
+
+- **The README says which pdf engine Node 20 can run.** The peer range admits `pdfjs-dist` 6.3, which needs Node 22.13; on Node 20 every PDF was refused as `not-opened` with nothing saying why. Install `pdfjs-dist@~6.2` there.
+
 ### Fixed
 
 - **`verifyValues` confirms no positive figure from a negative whose brackets sit in the cells around it.** `1 384` between a `(` cell and a `)` cell, or before a cell opening on `)`, counted no bracket and was confirmed positive; and a cell like `200 ) ( 300` counted its brackets even while pairing none. A cell must now pair its own brackets, and no neighbour may hold one that reaches into it.
