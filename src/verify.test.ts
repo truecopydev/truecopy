@@ -340,6 +340,18 @@ describe('verifyValues', () => {
 		}
 	});
 
+	// Codex review of truecopy#193: a hole in a row is an empty cell, never a TypeError.
+	it('reads a hole in a row as an empty cell', () => {
+		const torn = new Array<string>(4);
+		torn[0] = 'Costs';
+		torn[2] = '1 384';
+		torn[3] = ')';
+		const [checked] = verifyValues(reading([torn], [[null, null, SURE, null]]), [
+			{ label: 'Costs', value: '1 384' }
+		]);
+		expect(checked.standing).not.toBe('confirmed');
+	});
+
 	it('confirms nothing from a cell whose brackets count even but pair nothing', () => {
 		const torn = [['Costs', '( 100', '200 ) ( 300', '400 )']];
 		const [checked] = verifyValues(reading(torn, [[null, SURE, SURE, SURE]]), [

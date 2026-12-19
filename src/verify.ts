@@ -140,7 +140,14 @@ function linesOf(table: Table): Line[] {
 	return table.pages.flatMap((rows, at) =>
 		rows.map((cells, row) => {
 			number += 1;
-			return { page: table.document.pages[at].pageNumber, at, row, number, cells };
+			// A hole in a row is an empty cell: every reader below trims what it finds.
+			return {
+				page: table.document.pages[at].pageNumber,
+				at,
+				row,
+				number,
+				cells: Array.from(cells, (cell) => cell ?? '')
+			};
 		})
 	);
 }
