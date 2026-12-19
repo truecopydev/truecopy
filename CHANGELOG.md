@@ -13,7 +13,7 @@ release PR is what stamps them.
 
 ### Documentation
 
-- **The README says which pdf engine Node 20 can run.** The peer range admits `pdfjs-dist` 6.3, which needs Node 22.13; on Node 20 every PDF was refused as `not-opened` with nothing saying why. Install `pdfjs-dist@~6.2` there.
+- **The README says which pdf engine runs below Node 22.13.** The peer range admits `pdfjs-dist` 6.3, which needs Node 22.13; on Node 20, and on Node 22 before 22.13, every PDF was refused as `not-opened` with nothing saying why. Install `pdfjs-dist@~6.2` there.
 
 ### Fixed
 

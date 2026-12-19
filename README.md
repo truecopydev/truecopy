@@ -441,7 +441,7 @@ A library with no stated limit grows one every release. These are refusals, not 
 
 Node 20+, ESM. `pdfjs-dist` is an **optional** peer dependency, loaded on demand and only for PDFs: reading text, a paste or a CSV needs nothing.
 
-**On Node 20, install `pdfjs-dist@~6.2`.** The peer range lets npm pick 6.3, which asks for Node 22.13: on Node 20 it opens no PDF, and every one comes back as a `not-opened` refusal. Node 22.13 and later take the newest engine.
+**Below Node 22.13, install `pdfjs-dist@~6.2`.** The peer range lets npm pick 6.3, which asks for Node 22.13: on Node 20, and on Node 22 before 22.13, it opens no PDF, and every one comes back as a `not-opened` refusal. Node 22.13 and later take the newest engine.
 
 pdf.js is used through its **legacy** build, deliberately: the modern one refuses to run outside a browser, which would make the whole chain untestable. **In Node, pass no engine at all** and that build is imported for you. Nine ingestion scripts across two consumers import it by hand and pass it as `pdfjs`, which works and is redundant. The option is there for a browser reader under a byte budget, which is the one case where the modern build is worth its own import.
 
