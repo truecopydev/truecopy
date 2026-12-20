@@ -42,8 +42,9 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    # Twelve minutes of waiting on npm, then the install, the publish and the listing.
-    timeout-minutes: 20
+    # Up to twenty-four minutes on npm (24 questions of 30 s at most, each
+    # followed by 30 s of waiting), then the install, the publish and the listing.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
