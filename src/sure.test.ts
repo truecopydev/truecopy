@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Document, PositionedItem } from './document.js';
 import { partedByFigures } from './figure-split.js';
-import { splitLeadingFigures } from './layout.js';
 import { addedConfidence, holdsTwoLines, sureCells, sureCellsAcrossSplit } from './sure.js';
 import { readTable, type Finding } from './table.js';
 import { pdfWithText } from './kit.js';
@@ -305,12 +304,12 @@ describe('sureCells on a page whose rows hold two lines', () => {
 
 const KEPT = [false, false, false, true, true, false, false, true];
 const NONE = new Array<boolean>(8).fill(false);
-/** The page of SIDE_BY_SIDE as `numberEdges` leaves it: columns 0 and 4 parted in two. */
 /** A page as `numberEdges` leaves it, with the columns it parted. */
 const asSplit = (cells: string[][]) => {
 	const { cells: parted, parted: columns } = partedByFigures(cells);
 	return { pages: [parted], parted: [columns] };
 };
+/** The page of SIDE_BY_SIDE as `numberEdges` leaves it: columns 0 and 4 parted in two. */
 const splitPage = (unfolded: boolean, proven: boolean[]) => ({
 	...asSplit(SIDE_BY_SIDE.cells),
 	proven: [[proven, proven, proven]],
@@ -377,15 +376,11 @@ describe('sureCellsAcrossSplit', () => {
 			],
 			expected: []
 		};
-		const pages = [splitLeadingFigures(mixed.cells)];
+		const { pages, parted } = asSplit(mixed.cells);
 		expect(pages[0][2]).toEqual(['355.000,00', '', '2.410.450,00', '1,43']);
+		expect(parted).toEqual([[true, false, false]]);
 		const none = [false, false, false, false];
-		const split = {
-			pages,
-			proven: [[none, none, none]],
-			parted: [[true, false, false]],
-			unfolded: [true]
-		};
+		const split = { pages, proven: [[none, none, none]], parted, unfolded: [true] };
 		const [sure] = sureCellsAcrossSplit({ ...reading(mixed), proven: [mixed.proven] }, split, true);
 		expect(sure).toEqual(new Array(3).fill([false, false, true, true]));
 	});

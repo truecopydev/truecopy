@@ -34,7 +34,8 @@ const SAME_PLACE = 2;
  * counts in columns, so two units there are two whole cells: half of one parts
  * the row between two cells and takes none of the left table across.
  */
-const slackOf = (unit: TextPage['unit']): number => (unit === 'index' ? 0.5 : SAME_PLACE);
+const HALF_A_CELL = 0.5;
+const slackOf = (unit: TextPage['unit']): number => (unit === 'index' ? HALF_A_CELL : SAME_PLACE);
 /** The right table opens no further past its header than this share of the distance between the two. */
 const NEAR = 0.1;
 /** A header holds at least this many labels before its coming back says two tables. */
