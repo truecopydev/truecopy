@@ -36,6 +36,16 @@ describe('provenProportions', () => {
 		});
 	});
 
+	it('proves nothing from rows that meet only on a rounding edge', () => {
+		const rows = ['1.00', '1.00', '1.00', '1.01', '1.01'].map((share, i) => [
+			`${(i + 1) * 100}`,
+			`HOLDING ${i}`,
+			'201,000',
+			share
+		]);
+		expect(proportions(rows)).toEqual([]);
+	});
+
 	it('leaves out the one share a misread digit moved, and keeps the others', () => {
 		const rows = inventory(rounded);
 		rows[2][3] = '5.92';

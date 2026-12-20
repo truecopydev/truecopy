@@ -370,16 +370,14 @@ export function sureCells(
  */
 export function sureCellsAcrossSplit(
 	welded: Reading & { proven: boolean[][][] },
-	split: { pages: string[][][]; proven: boolean[][][]; unfolded: boolean[] },
+	split: { pages: string[][][]; proven: boolean[][][]; parted: boolean[][]; unfolded: boolean[] },
 	onNewCut: boolean
 ): boolean[][][] {
 	const models = served(welded, welded.proven, onNewCut);
 	return split.pages.map((cells, p) => {
 		const before = welded.pages[p];
 		// Per column of the split page, the column it was before the split, or null for a half.
-		const from = partedColumns(before, cells).flatMap((isParted, c) =>
-			isParted ? [null, null] : [c]
-		);
+		const from = split.parted[p].flatMap((isParted, c) => (isParted ? [null, null] : [c]));
 		const silent = holdsTwoLines(split.unfolded[p] ? cells : before);
 		const sumsSilent = holdsTwoLines(cells);
 		return cells.map((row, r) =>
@@ -392,31 +390,6 @@ export function sureCellsAcrossSplit(
 			})
 		);
 	});
-}
-
-/**
- * Which columns of a page the split parted in two, read off the two layouts.
- *
- * Exact, not a guess. The split parts a column only where two rows or more
- * open on a figure and go on with a label, and on those rows the first half
- * is shorter than the cell it came from: a parted column never reads as
- * whole. A column left whole holds the same text on every row, so it never
- * reads as parted, and each column is found where the ones before it end.
- * When no column is parted the split returns the page as it was, and a
- * parted column widens it: equal widths are a page left alone.
- */
-function partedColumns(before: string[][], after: string[][]): boolean[] {
-	const columns = Math.max(0, ...before.map((row) => row.length));
-	if (Math.max(0, ...after.map((row) => row.length)) === columns)
-		return new Array<boolean>(columns).fill(false);
-	const parted: boolean[] = [];
-	let at = 0;
-	for (let c = 0; c < columns; c++) {
-		const whole = before.every((row, r) => (row[c] ?? '') === after[r][at]);
-		parted.push(!whole);
-		at += whole ? 1 : 2;
-	}
-	return parted;
 }
 
 /** The cells a sum proves or a model serves, laid out like `pages`. */

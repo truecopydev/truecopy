@@ -99,7 +99,9 @@ function agreement(all: Witness[]): { whole: [number, number]; rows: number[] } 
 			{ at: low, opens: true },
 			{ at: high, opens: false }
 		])
-		.sort((a, b) => a.at - b.at || Number(b.opens) - Number(a.opens));
+		// A bound closes before another opens at the same place: two rows meeting only
+		// on a rounding edge share no whole, since no one rounding prints both.
+		.sort((a, b) => a.at - b.at || Number(a.opens) - Number(b.opens));
 	let depth = 0;
 	let deepest = 0;
 	let at = 0;

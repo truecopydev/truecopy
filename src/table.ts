@@ -24,7 +24,8 @@
 import type { Document, Row, TextPage } from './document.js';
 import { openDocument, type OpenOptions } from './open.js';
 import { boundariesFromFigureEdges } from './figure-edges.js';
-import { boundariesFromRecurrence, cellsOf, gapFor, splitLeadingFigures } from './layout.js';
+import { partedByFigures } from './figure-split.js';
+import { boundariesFromRecurrence, cellsOf, gapFor } from './layout.js';
 import { columnCount, profileColumns } from './columns.js';
 import { decimalMarkOf, findNumbers, type DecimalMark } from './notation.js';
 import { cellConfidence } from './confidence.js';
@@ -542,6 +543,7 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 	const boundaries: number[][] = [];
 	const columnsPerPage: number[] = [];
 	const weldedPages: string[][][] = [];
+	const partedPages: boolean[][] = [];
 
 	const cutPages = document.pages.map((page) =>
 		options.sideBySide ? unfolded(page) : { page, unfolding: null }
@@ -566,9 +568,12 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 			options.measuredSpaces ?? false,
 			options.pairedParentheses ?? false
 		);
-		const cells = options.numberEdges ? splitLeadingFigures(welded) : welded;
+		const { cells, parted } = options.numberEdges
+			? partedByFigures(welded)
+			: { cells: welded, parted: [] };
 		// Kept for `sure` under `numberEdges`: a reference to the rows, no copy.
 		weldedPages.push(welded);
+		partedPages.push(parted);
 		boundaries.push(cut);
 		pages.push(cells);
 		findings.push(...complainAbout(page, cells, cut, mark));
@@ -591,16 +596,23 @@ export async function readTable(file: File, options: TableOptions = {}): Promise
 	if (options.sideBySide) table.sideBySide = cutPages.map(({ unfolding }) => unfolding);
 	if (options.confidence && !options.numberEdges) table.confidence = cellConfidence(table);
 	const wasUnfolded = cutPages.map(({ unfolding }) => unfolding !== null);
-	vouch(table, options, options.numberEdges ? { weldedPages, unfolded: wasUnfolded } : null);
+	vouch(
+		table,
+		options,
+		options.numberEdges ? { weldedPages, parted: partedPages, unfolded: wasUnfolded } : null
+	);
 	return table;
 }
 
+/** The pages before `numberEdges` parted their cells, which columns it parted, and which pages `sideBySide` unfolded. */
+interface SplitPages {
+	weldedPages: string[][][];
+	parted: boolean[][];
+	unfolded: boolean[];
+}
+
 /** What `sums`, `proportions` and `sure` asked for, written into the table. */
-function vouch(
-	table: Table,
-	options: TableOptions,
-	split: { weldedPages: string[][][]; unfolded: boolean[] } | null
-): void {
+function vouch(table: Table, options: TableOptions, split: SplitPages | null): void {
 	const { pages } = table;
 	const sums = options.sums || options.proportions ? provenSums(pages) : null;
 	const summed = sums ? provenCells(pages, sums) : null;
@@ -627,7 +639,7 @@ function sureOf(
 	table: Table,
 	summed: boolean[][][] | null,
 	options: TableOptions,
-	split: { weldedPages: string[][][]; unfolded: boolean[] } | null
+	split: SplitPages | null
 ): boolean[][][] {
 	const { pages } = table;
 	const proven = summed ?? provenCells(pages, provenSums(pages));
@@ -637,7 +649,7 @@ function sureOf(
 	// The models read `proven` as a trait of the cut they learned on: the sums of the pages before the split.
 	return sureCellsAcrossSplit(
 		{ ...table, pages: welded, proven: provenCells(welded, provenSums(welded)) },
-		{ pages, proven, unfolded: split.unfolded },
+		{ pages, proven, parted: split.parted, unfolded: split.unfolded },
 		onNewCut
 	);
 }

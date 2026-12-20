@@ -29,6 +29,13 @@ export interface Unfolding {
 const WORD = /\p{L}{3,}/u;
 /** Two readings of one geometry agree within this many units. */
 const SAME_PLACE = 2;
+/**
+ * How far left of the right table's opening the gutter is set. A spreadsheet
+ * counts in columns, so two units there are two whole cells: half of one parts
+ * the row between two cells and takes none of the left table across.
+ */
+const HALF_A_CELL = 0.5;
+const slackOf = (unit: TextPage['unit']): number => (unit === 'index' ? HALF_A_CELL : SAME_PLACE);
 /** The right table opens no further past its header than this share of the distance between the two. */
 const NEAR = 0.1;
 /** A header holds at least this many labels before its coming back says two tables. */
@@ -117,12 +124,13 @@ export function unfoldingOf(page: TextPage): Unfolding | null {
 	const to = Math.min(...agreeing.map(({ twin }) => twin.right[0].x));
 	// `y` is a baseline, higher further up the page: the table is what sits under its header.
 	const headerFoot = Math.min(...agreeing.map((other) => other.y));
-	const under = page.rows.filter((row) => row.y < headerFoot);
+	// A row of separators alone holds no item, so it has no margin to give.
+	const under = page.rows.filter((row) => row.y < headerFoot && row.items.length > 0);
 	if (under.length === 0) return null;
 	const margin = Math.min(...under.map((row) => row.items[0].x));
 	const opens = margin + offset;
 	if (opens < from - SAME_PLACE || opens > to + NEAR * offset) return null;
-	const split = openingOf(under, from, Math.min(opens, to)) - SAME_PLACE;
+	const split = openingOf(under, from, Math.min(opens, to)) - slackOf(page.unit);
 	const moved = under.filter((row) => row.items.some((item) => item.x >= split));
 	if (moved.length < ROWS_EACH) return null;
 	const ys = page.rows.flatMap((row) => row.items.map((item) => item.y));
