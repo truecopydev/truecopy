@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Document, PositionedItem } from './document.js';
+import { partedByFigures } from './figure-split.js';
 import { splitLeadingFigures } from './layout.js';
 import { addedConfidence, holdsTwoLines, sureCells, sureCellsAcrossSplit } from './sure.js';
 import { readTable, type Finding } from './table.js';
@@ -305,8 +306,13 @@ describe('sureCells on a page whose rows hold two lines', () => {
 const KEPT = [false, false, false, true, true, false, false, true];
 const NONE = new Array<boolean>(8).fill(false);
 /** The page of SIDE_BY_SIDE as `numberEdges` leaves it: columns 0 and 4 parted in two. */
+/** A page as `numberEdges` leaves it, with the columns it parted. */
+const asSplit = (cells: string[][]) => {
+	const { cells: parted, parted: columns } = partedByFigures(cells);
+	return { pages: [parted], parted: [columns] };
+};
 const splitPage = (unfolded: boolean, proven: boolean[]) => ({
-	pages: [splitLeadingFigures(SIDE_BY_SIDE.cells)],
+	...asSplit(SIDE_BY_SIDE.cells),
 	proven: [[proven, proven, proven]],
 	unfolded: [unfolded]
 });
@@ -315,7 +321,12 @@ const gluedPage = () => ({ ...reading(SIDE_BY_SIDE), proven: [SIDE_BY_SIDE.prove
 describe('sureCellsAcrossSplit', () => {
 	it('keeps the answer of a reading the split left whole', () => {
 		const welded = { ...reading(WIDE), proven: [WIDE.proven] };
-		const split = { pages: welded.pages, proven: [WIDE.proven], unfolded: [false] };
+		const split = {
+			pages: welded.pages,
+			proven: [WIDE.proven],
+			parted: welded.pages.map((page) => page[0].map(() => false)),
+			unfolded: [false]
+		};
 		expect(sureCellsAcrossSplit(welded, split, true)).toEqual(
 			sureCells(reading(WIDE), [WIDE.proven], { onNewCut: true })
 		);
@@ -343,7 +354,7 @@ describe('sureCellsAcrossSplit', () => {
 			proven: [...SIDE_BY_SIDE.proven.slice(0, 2), [false, false, true]]
 		};
 		const split = {
-			pages: [splitLeadingFigures(short.cells)],
+			...asSplit(short.cells),
 			proven: [[NONE, NONE, NONE]],
 			unfolded: [true]
 		};
@@ -369,7 +380,12 @@ describe('sureCellsAcrossSplit', () => {
 		const pages = [splitLeadingFigures(mixed.cells)];
 		expect(pages[0][2]).toEqual(['355.000,00', '', '2.410.450,00', '1,43']);
 		const none = [false, false, false, false];
-		const split = { pages, proven: [[none, none, none]], unfolded: [true] };
+		const split = {
+			pages,
+			proven: [[none, none, none]],
+			parted: [[true, false, false]],
+			unfolded: [true]
+		};
 		const [sure] = sureCellsAcrossSplit({ ...reading(mixed), proven: [mixed.proven] }, split, true);
 		expect(sure).toEqual(new Array(3).fill([false, false, true, true]));
 	});
@@ -383,10 +399,35 @@ describe('sureCellsAcrossSplit', () => {
 		};
 		const pages = [[['950 000', 'BORDURIE 3,650% 16-24/09/2031', '188 113']]];
 		const welded = { ...reading(handed), proven: [handed.proven] };
-		const none = { pages, proven: [[[false, false, false]]], unfolded: [true] };
+		const none = {
+			pages,
+			proven: [[[false, false, false]]],
+			parted: [[false, false, false]],
+			unfolded: [true]
+		};
 		expect(sureCellsAcrossSplit(welded, none, true)).toEqual([[[false, false, true]]]);
 		const summed = { ...none, proven: [[[true, false, false]]] };
 		expect(sureCellsAcrossSplit(welded, summed, true)).toEqual([[[true, false, true]]]);
+	});
+
+	it('follows the columns the split parted, not the text, when one column hands its names over and another parts', () => {
+		const both: Case = {
+			cut: [200, 300, 400],
+			cells: [['950 000 BORDURIE 3,650% 16-24/09/2031', '', '12 ACME SA', '188 113']],
+			proven: [[false, false, false, true]],
+			expected: []
+		};
+		const pages = [[['950 000', 'BORDURIE 3,650% 16-24/09/2031', '12', 'ACME SA', '188 113']]];
+		const welded = { ...reading(both), proven: [both.proven] };
+		const split = {
+			pages,
+			proven: [[[false, false, false, false, false]]],
+			parted: [[false, false, true, false]],
+			unfolded: [true]
+		};
+		expect(sureCellsAcrossSplit(welded, split, true)).toEqual([
+			[[false, false, false, false, true]]
+		]);
 	});
 
 	it('stays silent on an unfolded page that still sets an amount against a label after the split', () => {

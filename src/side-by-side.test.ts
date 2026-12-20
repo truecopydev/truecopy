@@ -183,6 +183,31 @@ describe('two tables side by side', () => {
 		expect(table.document.pages[0].rows[5].text).toBe('Name\tCur\tValue\tWeight');
 	});
 
+	it('parts a spreadsheet between two cells, and skips a row of separators', async () => {
+		const lines = [
+			'Nom;Valeur;Poids;Nom;Valeur;Poids',
+			'AECOM;55 239 451;1,90;FPT;229 115;0,97',
+			'CHEMED;43 219 161;1,49;AIRTAC;266 441;1,13',
+			';;;;;',
+			'CINTAS;60 980 030;2,10;CHROMA;518 921;2,20',
+			'ECOLAB;70 522 647;2,43;;;'
+		];
+		const file = new File([lines.join('\n')], 'p.csv', { type: 'text/csv' });
+		const table = await readTable(file, { sideBySide: true });
+		expect(table.sideBySide?.[0]).toMatchObject({ split: 2.5, shift: { x: 3 } });
+		expect(table.pages[0]).toEqual([
+			['Nom', 'Valeur', 'Poids'],
+			['AECOM', '55 239 451', '1,90'],
+			['CHEMED', '43 219 161', '1,49'],
+			['CINTAS', '60 980 030', '2,10'],
+			['ECOLAB', '70 522 647', '2,43'],
+			['Nom', 'Valeur', 'Poids'],
+			['FPT', '229 115', '0,97'],
+			['AIRTAC', '266 441', '1,13'],
+			['CHROMA', '518 921', '2,20']
+		]);
+	});
+
 	it('is off unless asked for', async () => {
 		const file = asFile(oneTable());
 		const plain = await readTable(file);

@@ -42,7 +42,8 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Twelve minutes of waiting on npm, then the install, the publish and the listing.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -56,20 +57,35 @@ jobs:
 
       # The registry refuses an entry whose package is not on npm yet, and
       # publishing a version npm does not serve would leave a dangling entry.
-      - name: server.json, package.json and npm agree
+      # A replay from main reads whatever main holds: the version it would publish
+      # is checked against the tag asked for, so a later release is never sent
+      # under an earlier one's name.
+      - name: server.json, package.json, the tag and npm agree
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           declared=$(node -p "require('./package.json').version")
-          entry=$(node -p "require('./server.json').version")
           name=$(node -p "require('./package.json').name")
-          if [ "$declared" != "$entry" ]; then
-            echo "::error::package.json $declared, server.json $entry - one of them is wrong."
+          entry=$(node -p "require('./server.json').version")
+          package=$(node -p "const p = require('./server.json').packages.find((p) => p.registryType === 'npm'); p ? p.identifier + '@' + p.version : ''")
+          if [ "v$declared" != "$TAG" ]; then
+            echo "::error::the tag is $TAG and package.json says $declared."
+            exit 1
+          fi
+          if [ "$declared" != "$entry" ] || [ "$package" != "$name@$declared" ]; then
+            echo "::error::package.json $name@$declared, server.json $entry naming $package - one of them is wrong."
             exit 1
           fi
           # npm answers the publish with 202 and takes its time: 2.0.37 was
           # served five minutes after, two more than this loop used to wait.
+          # Each question is bounded, and its last refusal is printed rather than
+          # read as a delay.
           for attempt in $(seq 1 24); do
-            served=$(npm view "$name@$declared" version 2>/dev/null || true)
-            [ "$served" = "$declared" ] && break
+            if served=$(timeout 30 npm view "$name@$declared" version 2>npm-view.err); then
+              [ "$served" = "$declared" ] && break
+            else
+              echo "npm view failed: $(tail -n 3 npm-view.err)"
+            fi
             echo "npm does not serve $name@$declared yet (attempt $attempt)"; sleep 30
           done
           if [ "$served" != "$declared" ]; then

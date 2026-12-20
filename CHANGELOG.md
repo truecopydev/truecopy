@@ -17,6 +17,10 @@ release PR is what stamps them.
 
 ### Fixed
 
+- **`sideBySide` parts a spreadsheet between two cells.** On a CSV, where one unit is one column, the gutter was set two whole columns left of the right table: two columns of the left table moved across and their amounts changed rows. A row of separators alone, which holds no fragment, no longer stops the whole reading under a repeated header either.
+- **Two shares that meet only on a rounding edge no longer prove a whole.** Five rows of the same amount printed at `1.00 %` and `1.01 %` were all declared proven, although no one rounding prints both.
+- **`sure` follows the columns `numberEdges` parted, not their text.** A column that hands its names to the next one changes its text without parting; read off the text it looked parted, and every column after it took the score of another.
+
 - **`verifyValues` reads a hole in a row as an empty cell.** A row with a missing cell threw a bare `TypeError` as soon as a bracket was looked for around a figure; every row is now read with its holes as empty cells.
 
 - **`readTable(file, { figureEdges: true })` no longer turns for ever on a zero-width item.** Rows that agree on a cut right on a zero-width item kept both sides in one column, and the same cut was found and added again at every turn. A cut already taken is now passed over and the next column of voids is asked. Only the readings that never returned change.
