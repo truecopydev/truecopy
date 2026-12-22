@@ -4,12 +4,12 @@
 		"name": "Florian Mousseau",
 		"url": "https://truecopy.dev"
 	},
-	"description": "The truecopy skill: read a table out of a document, and check the reading before anything acts on it.",
+	"description": "truecopy: check the figures an agent quotes from a document, and read tables out of one.",
 	"plugins": [
 		{
 			"name": "truecopy",
 			"source": "./",
-			"description": "Read tables out of a PDF, a paste, a CSV or an OCR page in TypeScript, and check the reading - including rows a model extracted.",
+			"description": "Checks the figures an agent quotes from a PDF, a Word file, a CSV or a paste against the document itself, and teaches it the truecopy library to read tables in TypeScript.",
 			"homepage": "https://truecopy.dev",
 			"repository": "https://github.com/truecopydev/truecopy",
 			"license": "MIT",

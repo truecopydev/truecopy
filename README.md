@@ -516,6 +516,25 @@ Serving these tools from something larger - a server of your own, another transp
 
 ## For a coding agent
 
+### Check what it quotes
+
+The Claude Code plugin starts the server above and carries a skill that says when
+to call it, so an agent about to repeat a figure somebody else read in a PDF
+checks it first:
+
+```sh
+claude plugin marketplace add truecopydev/truecopy
+claude plugin install truecopy@truecopy
+```
+
+On 100 tasks that hand `claude-haiku-5-5` figures somebody else read, without
+asking for a check, it called the check 97 times with the plugin. 50 of those
+tasks carry one false figure: the answer gave the printed one 46 times with the
+plugin and 29 times without truecopy. The tasks, the answers and the command
+that asks again are in the [public bench](https://github.com/truecopydev/bench#readme).
+
+### Write code against this library
+
 This library was published after every model in service was trained, so a model
 writing against it invents the API unless it is handed one. Two ways to hand it
 over, both version-matched to what you installed:
@@ -524,9 +543,7 @@ over, both version-matched to what you installed:
 # already on disk once you install the package
 cp -r node_modules/truecopy/skills/truecopy ~/.claude/skills/
 
-# or, to follow the repository
-claude plugin marketplace add truecopydev/truecopy
-claude plugin install truecopy@truecopy
+# or, to follow the repository, the plugin above: it ships this skill too
 ```
 
 [`skills/truecopy/SKILL.md`](skills/truecopy/SKILL.md) is plain markdown and

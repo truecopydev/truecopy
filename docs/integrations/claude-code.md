@@ -1,5 +1,18 @@
 # truecopy in Claude Code
 
+The plugin starts the server and adds the skill that says when to check:
+
+```sh
+claude plugin marketplace add truecopydev/truecopy
+claude plugin install truecopy@truecopy
+```
+
+It starts the npm version named in its manifest. Its tools are named
+`mcp__plugin_truecopy_truecopy__<tool>`: allow them with
+`--allowedTools "mcp__plugin_truecopy_truecopy"`.
+
+## The server alone
+
 ```sh
 claude mcp add --scope user truecopy -- npx -y -p truecopy -p pdfjs-dist truecopy-mcp
 claude mcp list
