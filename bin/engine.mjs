@@ -31,9 +31,6 @@ function runsTheNewestEngine(node) {
 	return major > 22 || (major === 22 && minor >= 13);
 }
 
-const runsNewest = runsTheNewestEngine(process.versions.node);
-const enginePackage = runsNewest ? ENGINE : `${ENGINE}@${OLDER_ENGINE}`;
-
 const load = createRequire(import.meta.url);
 
 /** The version of the engine installed beside this package, or null. */
@@ -49,13 +46,18 @@ function installedEngine() {
  * What to run instead, when a PDF was refused for want of an engine this Node
  * can use. Null when the refusal has nothing to do with the engine.
  */
-export function engineAdvice(reason, command) {
-	const line = `npx -y -p truecopy -p ${enginePackage} ${command}`;
+export function engineAdvice(
+	reason,
+	command,
+	{ node = process.versions.node, installed = installedEngine() } = {}
+) {
+	const newest = runsTheNewestEngine(node);
+	const engine = newest ? ENGINE : `${ENGINE}@${OLDER_ENGINE}`;
+	const line = `npx -y -p truecopy -p ${engine} ${command}`;
 	if (reason === 'no-engine') return `Run it as: ${line}`;
-	const installed = installedEngine();
-	if (reason !== 'not-opened' || runsNewest || installed === null) return null;
+	if (reason !== 'not-opened' || newest || installed === null) return null;
 	if (installed.startsWith('6.2.')) return null;
-	return `Node ${process.versions.node} opens no PDF with ${ENGINE} ${installed}. Run it as: ${line}`;
+	return `Node ${node} opens no PDF with ${ENGINE} ${installed}. Run it as: ${line}`;
 }
 
 /** npm's own cli when npm started this process, and null under anything else. */
@@ -64,35 +66,48 @@ function npmCli() {
 	return /^np[mx]-cli\.[cm]?js$/.test(basename(cli)) ? cli : null;
 }
 
+/** Run a process to its end; the exit code, or 1 when it could not start or was killed. */
+function ended(args, stdio) {
+	const child = spawn(process.execPath, args, { stdio });
+	const code = new Promise((settle) => {
+		child.on('error', () => settle(1));
+		child.on('close', (status) => settle(status ?? 1));
+	});
+	return { child, code };
+}
+
 /**
  * Serve from a second process that has the engine, on the same three streams.
  *
- * False when there was nothing to do or npm could not do it - offline, for one:
+ * Null when there was nothing to do or npm could not do it - offline, for one:
  * the caller then serves without an engine, which still reads everything that
- * is not a PDF and names the engine when asked for one.
+ * is not a PDF and names the engine when asked for one. Otherwise the exit code
+ * of that server, whatever it is: once it was handed the streams, a second one
+ * would start in the middle of a conversation. That is why the packages are
+ * fetched first, by a run that is given no standard input.
  */
 export async function servedWithEngine() {
 	const npm = npmCli();
-	if (npm === null || installedEngine() !== null) return false;
-	const range = runsNewest ? peerDependencies[ENGINE] : OLDER_ENGINE;
-	const child = spawn(
-		process.execPath,
-		[
-			npm,
-			'exec',
-			'--yes',
-			`--package=truecopy@${version}`,
-			`--package=${ENGINE}@${range}`,
-			'--',
-			'truecopy-mcp'
-		],
-		{ stdio: 'inherit' }
-	);
+	if (npm === null || installedEngine() !== null) return null;
+	const newest = runsTheNewestEngine(process.versions.node);
+	const withEngine = [
+		npm,
+		'exec',
+		'--yes',
+		`--package=truecopy@${version}`,
+		`--package=${ENGINE}@${newest ? peerDependencies[ENGINE] : OLDER_ENGINE}`,
+		'--'
+	];
+	const fetched = await ended(
+		[...withEngine, 'truecopy', '--help'],
+		['ignore', 'ignore', 'inherit']
+	).code;
+	if (fetched !== 0) {
+		process.stderr.write(`truecopy: npm could not fetch ${ENGINE}, serving without a PDF engine\n`);
+		return null;
+	}
+	const { child, code } = ended([...withEngine, 'truecopy-mcp'], 'inherit');
 	for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
 		process.on(signal, () => child.kill(signal));
-	const code = await new Promise((settle) => {
-		child.on('error', () => settle(1));
-		child.on('close', (status, signal) => settle(signal === null ? status : 0));
-	});
-	return code === 0;
+	return code;
 }

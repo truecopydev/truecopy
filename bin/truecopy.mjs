@@ -79,7 +79,9 @@ async function run(argv) {
 	 * server owns standard output from this line on.
 	 */
 	if (argv[0] === 'mcp') {
-		if (!(await servedWithEngine())) await import('./truecopy-mcp.mjs');
+		const served = await servedWithEngine();
+		if (served !== null) return served;
+		await import('./truecopy-mcp.mjs');
 		return undefined;
 	}
 	const path = fileFrom(argv);
