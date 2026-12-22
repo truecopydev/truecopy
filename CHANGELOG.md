@@ -7,13 +7,7 @@ means and when one is published is [RELEASING.md](RELEASING.md).
 Entries land here under `## [Unreleased]`, with no version and no date. A
 release PR is what stamps them.
 
-## [Unreleased]`, with no version and no date. A
-
-release PR is what stamps them.
-
-- **Empty cells between a bracket and its figure no longer hide the tear.** `['Costs', '(', '', '1 384', '', ')']` still confirmed a positive 1,384: the neighbours looked at were the adjacent cells only. The nearest cell that prints something is read on each side.
-
-## [Unreleased]
+## [2.0.39] - 2026-12-22
 
 ### Added
 
@@ -39,6 +33,8 @@ release PR is what stamps them.
 - **`readTable(file, { figureEdges: true })` no longer turns for ever on a zero-width item.** Rows that agree on a cut right on a zero-width item kept both sides in one column, and the same cut was found and added again at every turn. A cut already taken is now passed over and the next column of voids is asked. Only the readings that never returned change.
 
 - **`verifyValues` confirms no positive figure from a negative whose brackets sit in the cells around it.** `1 384` between a `(` cell and a `)` cell, or before a cell opening on `)`, counted no bracket and was confirmed positive; and a cell like `200 ) ( 300` counted its brackets even while pairing none. A cell must now pair its own brackets, and no neighbour may hold one that reaches into it.
+
+- **Empty cells between a bracket and its figure no longer hide the tear.** `['Costs', '(', '', '1 384', '', ')']` still confirmed a positive 1,384: the neighbours looked at were the adjacent cells only. The nearest cell that prints something is read on each side.
 
 ## [2.0.38] - 2026-12-18
 
