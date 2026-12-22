@@ -26,6 +26,10 @@ const ENGINE = 'pdfjs-dist';
 /* The last engine that runs below Node 22.13, where 6.3 opens no PDF. */
 const OLDER_ENGINE = '~6.2.108';
 
+/* A client gives up on a server that stays silent for about a minute. Past this,
+ * one that reads everything but PDFs is worth more than none. */
+const FETCH_MILLISECONDS = 30_000;
+
 function runsTheNewestEngine(node) {
 	const [major, minor] = node.split('.').map(Number);
 	return major > 22 || (major === 22 && minor >= 13);
@@ -67,8 +71,8 @@ function npmCli() {
 }
 
 /** Run a process to its end; the exit code, or 1 when it could not start or was killed. */
-function ended(args, stdio) {
-	const child = spawn(process.execPath, args, { stdio });
+function ended(args, options) {
+	const child = spawn(process.execPath, args, options);
 	const code = new Promise((settle) => {
 		child.on('error', () => settle(1));
 		child.on('close', (status) => settle(status ?? 1));
@@ -98,15 +102,16 @@ export async function servedWithEngine() {
 		`--package=${ENGINE}@${newest ? peerDependencies[ENGINE] : OLDER_ENGINE}`,
 		'--'
 	];
-	const fetched = await ended(
-		[...withEngine, 'truecopy', '--help'],
-		['ignore', 'ignore', 'inherit']
-	).code;
+	const fetching = ended([...withEngine, 'truecopy', '--help'], {
+		stdio: ['ignore', 'ignore', 'inherit'],
+		timeout: FETCH_MILLISECONDS
+	});
+	const fetched = await fetching.code;
 	if (fetched !== 0) {
 		process.stderr.write(`truecopy: npm could not fetch ${ENGINE}, serving without a PDF engine\n`);
 		return null;
 	}
-	const { child, code } = ended([...withEngine, 'truecopy-mcp'], 'inherit');
+	const { child, code } = ended([...withEngine, 'truecopy-mcp'], { stdio: 'inherit' });
 	for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
 		process.on(signal, () => child.kill(signal));
 	return code;
