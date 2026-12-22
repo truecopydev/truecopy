@@ -156,7 +156,8 @@
 		"secrets": "gitleaks detect --source . --redact --no-banner",
 		"paquet": "node scripts/paquet-publie.mjs",
 		"verifier": "npm run gate && npm run audit && npm run secrets && npm run paquet",
-		"prepublishOnly": "npm run gate"
+		"prepublishOnly": "npm run gate",
+		"integrations": "node scripts/integrations.mjs"
 	},
 	"peerDependencies": {
 		"pdfjs-dist": "^6.2.108"

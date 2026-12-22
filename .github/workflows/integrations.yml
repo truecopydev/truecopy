@@ -1,0 +1,62 @@
+# The programs of docs/integrations and the container, run for real.
+#
+# Not in the gate: it downloads five frameworks and builds an image, and only a
+# change to a page, to the server or to the Dockerfile can turn it red. The
+# model is a stub, so there is no key here and nothing is spent.
+name: integrations
+
+on:
+  pull_request:
+    paths:
+      - docs/integrations/**
+      - scripts/integrations.mjs
+      - bin/**
+      - src/mcp.ts
+      - Dockerfile
+      - .dockerignore
+      - .github/workflows/integrations.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  programs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm run integrations
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: docker build -t truecopy-mcp .
+      - name: it reads what is mounted, and nothing else
+        run: |
+          mkdir documents
+          printf 'Revenue,1 384\nOperating income,271\n' > documents/report.csv
+          ask() {
+            echo "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"read_table\",\"arguments\":{\"path\":\"$1\"}}}" \
+              | docker run -i --rm --network none -v "$PWD/documents:/documents:ro" truecopy-mcp
+          }
+          ask report.csv | tee answer.json
+          grep -q 'Operating income' answer.json
+          ask /etc/passwd | tee answer.json
+          grep -q 'outside TRUECOPY_MCP_ROOT' answer.json

@@ -55,6 +55,13 @@ export interface McpCapabilities {
 	 * have and this module may not read.
 	 */
 	version: string;
+	/**
+	 * What the person running this server can do about a refusal, or null.
+	 *
+	 * The reason alone names what is missing, and only whoever launched the
+	 * server knows the command that would bring it.
+	 */
+	advise?: (reason: UnreadableDocument['reason']) => string | null;
 }
 
 /** One answer to one request. A notification is answered with `null`. */
@@ -1253,11 +1260,13 @@ const RUNNERS: Record<
  * does something about it. That is the protocol's own rule, and it happens to
  * be this library's: a refusal is worded for whoever has to act on it.
  */
-function refusal(error: unknown): Outcome {
+function refusal(error: unknown, advise: McpCapabilities['advise']): Outcome {
 	const unreadable = { verdict: 'unreadable' as const };
 	if (error instanceof UnreadableDocument) {
+		const refused = `verdict: unreadable - ${error.message} (${error.reason})`;
+		const advice = advise?.(error.reason) ?? null;
 		return {
-			text: `verdict: unreadable - ${error.message} (${error.reason})`,
+			text: advice === null ? refused : `${refused}\n${advice}`,
 			data: { ...unreadable, reason: error.reason },
 			failed: true
 		};
@@ -1285,7 +1294,9 @@ async function callTool(params: Record<string, unknown>, capabilities: McpCapabi
 	if (run === undefined) return { unknownTool: name };
 
 	const args = (params.arguments ?? {}) as Record<string, unknown>;
-	const outcome = await run(args, capabilities).catch(refusal);
+	const outcome = await run(args, capabilities).catch((error: unknown) =>
+		refusal(error, capabilities.advise)
+	);
 	return {
 		content: [{ type: 'text', text: outcome.text }],
 		...(outcome.data === undefined ? {} : { structuredContent: outcome.data }),

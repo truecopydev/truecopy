@@ -29,6 +29,7 @@ import { openAsBlob, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { respond } from '../dist/mcp.js';
+import { engineAdvice } from './engine.mjs';
 
 console.log = console.info = (...parts) => process.stderr.write(`${parts.join(' ')}\n`);
 
@@ -88,6 +89,14 @@ async function open(path) {
 		type: asked.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'text/plain'
 	});
 }
+
+/* A model that reads "install pdfjs-dist" has nowhere to install it: what the
+ * person can change is the command that starts this server. */
+const world = {
+	open,
+	version,
+	advise: (reason) => engineAdvice(reason, 'truecopy-mcp')
+};
 
 function send(message) {
 	process.stdout.write(`${JSON.stringify(message)}\n`);
@@ -165,8 +174,8 @@ async function take(line) {
 	}
 	const answer =
 		message?.method === 'tools/call'
-			? await inTurn(() => respond(message, { open, version }))
-			: await respond(message, { open, version });
+			? await inTurn(() => respond(message, world))
+			: await respond(message, world);
 	if (answer !== null) send(answer);
 }
 

@@ -771,6 +771,24 @@ describe('the verdict', () => {
 		expect(result.structuredContent?.verdict).toBe('unreadable');
 	});
 
+	it('carries what the person can do about it, when whoever launched it knows', async () => {
+		const world = {
+			...serving(new File([''], 'empty.csv')),
+			advise: (reason: string) => (reason === 'empty' ? 'Save it again.' : null)
+		};
+		const refused = await call('read_table', { path: 'empty.csv' }, world);
+		expect(refused.content[0].text).toMatch(
+			/^verdict: unreadable - .+ \(empty\)\nSave it again\.$/
+		);
+		// Named by nobody, the refusal is the reason and nothing else.
+		const silent = await call(
+			'read_table',
+			{ path: 'empty.csv' },
+			{ ...world, advise: () => null }
+		);
+		expect(silent.content[0].text).toMatch(/\(empty\)$/);
+	});
+
 	it('travels with every tool that reads', async () => {
 		const serve = serving(pasted('statement.txt', STATEMENT));
 		for (const name of ['read_table', 'find_amounts', 'find_dates']) {
