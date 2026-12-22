@@ -21,6 +21,7 @@ import { basename } from 'node:path';
 import { describeDoubts, explainReading } from '../dist/explain.js';
 import { readTable } from '../dist/table.js';
 import { UnreadableDocument } from '../dist/open.js';
+import { engineAdvice, servedWithEngine } from './engine.mjs';
 
 const HELP = `truecopy - see what a reading of your document decides
 
@@ -78,6 +79,8 @@ async function run(argv) {
 	 * server owns standard output from this line on.
 	 */
 	if (argv[0] === 'mcp') {
+		const served = await servedWithEngine();
+		if (served !== null) return served;
 		await import('./truecopy-mcp.mjs');
 		return undefined;
 	}
@@ -123,6 +126,7 @@ try {
 		error instanceof UnreadableDocument
 			? `${error.message} (${error.reason})`
 			: `could not read that file: ${error.message}`;
-	process.stderr.write(`${message}\n`);
+	const advice = engineAdvice(error.reason, 'truecopy <file>');
+	process.stderr.write(`${advice === null ? message : [message, advice].join('\n')}\n`);
 	process.exitCode = 1;
 }

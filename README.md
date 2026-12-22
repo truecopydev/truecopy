@@ -26,8 +26,10 @@ what this reading cannot vouch for:
   - the pages disagree on how many columns there are (6 on 2, 7 on 1)
 ```
 
+pdf.js may add a line about `standardFontDataUrl`: it is about drawing a page, which nothing here does.
+
 ```sh
-npm install truecopy
+npm install truecopy pdfjs-dist   # truecopy alone reads a paste, a CSV and a Word file
 ```
 
 ## Rows, in two lines
@@ -43,7 +45,16 @@ const { rows, warnings, findings } = await readTable(file);
 
 No `kindOf`, no thresholds, no roles. If you only want the cells, destructure `rows` and go.
 
-`file` is whatever was dropped. **The cut does not care which ruler measured the page**, so the same two lines read a PDF, a table pasted out of one, a CSV and a TSV:
+`file` is whatever was dropped: the `File` a browser hands over. In Node, make one from a path:
+
+```ts
+import { readFile } from 'node:fs/promises';
+
+const path = 'a-statement.pdf';
+const file = new File([await readFile(path)], path);
+```
+
+**The cut does not care which ruler measured the page**, so the same two lines read a PDF, a table pasted out of one, a CSV and a TSV:
 
 | What was dropped                        | Where a column starts                                     |
 | --------------------------------------- | --------------------------------------------------------- |
@@ -77,7 +88,7 @@ When the rows have to be **trusted** (when something downstream acts on them), t
 **A complete reader that runs, in one file and one command:**
 
 ```sh
-node example/read-a-statement.mjs
+node node_modules/truecopy/example/read-a-statement.mjs
 ```
 
 [`example/read-a-statement.mjs`](example/read-a-statement.mjs) builds a real PDF, opens it, prints what the reading decided, and drives it through the contract. Nothing in it is stubbed, and it needs no document from you: it makes its own.
@@ -471,6 +482,8 @@ The file is read there and truecopy makes no network call. What a tool RETURNS i
 }
 ```
 
+[`docs/integrations`](docs/integrations/README.md) has one page per client: Claude Code, Claude Desktop, Codex CLI, Cursor, VS Code, the OpenAI Agents SDK, LangChain, LlamaIndex, the Anthropic SDK and the Vercel AI SDK. Each gives the sentence to copy into a prompt when the client keeps the server's instructions from the model.
+
 Five tools, and every answer opens with a **verdict**: `reliable`, `doubtful` or `unreadable`. `unreadable` is a file that did not open. `doubtful` is a reading where at least one thing looked wrong, and the findings say what and where. `reliable` means nothing looked wrong from the shape of the page, which is **not** "this reading is right", and the answer says so in those words. A model reads the verdict before it leans on a figure.
 
 - **`read_table`** turns a PDF, a CSV, a TSV or a saved paste into rows: the cut, how often each column is filled, the rows numbered, and what the reading **could not vouch for**. Bounded at 200 rows a call, and what it left is counted rather than dropped.
@@ -481,7 +494,14 @@ Five tools, and every answer opens with a **verdict**: `reliable`, `doubtful` or
 
 **Nothing is uploaded, because there is nowhere to upload it to.** The server runs where the file already is, makes no network call, and opens no file it was not handed. A statement, a payslip and a career record are the worst documents there are to send anywhere, and a server has nothing to compute on them that this does not compute in place. Set `TRUECOPY_MCP_ROOT` and it opens nothing outside that directory, symbolic links resolved before the check.
 
-It speaks the 2026-07-28 revision and the ones before it, so a host that opens with `initialize` and a host that goes straight to `server/discover` both work. `npx -y -p truecopy -p pdfjs-dist truecopy mcp` starts the same server, which is how the [MCP registry](https://registry.modelcontextprotocol.io) entry `io.github.truecopydev/truecopy` names it.
+It speaks the 2026-07-28 revision and the ones before it, so a host that opens with `initialize` and a host that goes straight to `server/discover` both work. `npx -y -p truecopy -p pdfjs-dist truecopy mcp` starts the same server, which is how the [MCP registry](https://registry.modelcontextprotocol.io) entry `io.github.truecopydev/truecopy` names it. A registry entry has room for one package, so a client that installs from it runs `npx truecopy mcp` with no engine beside it: that command then has npm fetch `pdfjs-dist` and starts again with it. `truecopy-mcp` never fetches anything.
+
+In a container, the [`Dockerfile`](Dockerfile) builds the same server, which opens what is mounted under `/documents` and nothing else:
+
+```sh
+docker build -t truecopy-mcp https://github.com/truecopydev/truecopy.git
+docker run -i --rm --network none -v "$PWD:/documents:ro" truecopy-mcp
+```
 
 ### If you are an AI asked to read a document
 

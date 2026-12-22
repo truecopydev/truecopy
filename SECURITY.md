@@ -12,7 +12,7 @@ the advisory go out together.
 
 ## Supported versions
 
-The latest `1.x` release. There is no backport branch.
+The latest release. There is no backport branch.
 
 ## What the surface actually is
 
@@ -20,9 +20,13 @@ Worth knowing before you look, because most of the usual surface is not here:
 
 - **No network, ever.** No fetch, no telemetry, no remote configuration. The
   bytes a caller hands over never leave the process.
-- **No filesystem.** The library runs in a browser. Only `bin/truecopy.mjs`,
-  the command-line entry point, reads a path, and it reads only the file named
-  on the command line.
+- **No filesystem.** The library runs in a browser. Only the two commands read a
+  path: `bin/truecopy.mjs`, the file named on its command line, and
+  `bin/truecopy-mcp.mjs`, the files its client names, inside `TRUECOPY_MCP_ROOT`
+  when that is set.
+- **One command asks npm for a package.** `npx truecopy mcp`, started by npm with
+  no `pdfjs-dist` beside it, has the same npm fetch that peer and start the server
+  with it. `truecopy-mcp` and the library never do.
 - **No runtime dependency.** `pdfjs-dist` is an optional peer, loaded on demand
   and owned by the caller.
 

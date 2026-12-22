@@ -7,16 +7,29 @@ means and when one is published is [RELEASING.md](RELEASING.md).
 Entries land here under `## [Unreleased]`, with no version and no date. A
 release PR is what stamps them.
 
+## [Unreleased]`, with no version and no date. A
+
+release PR is what stamps them.
+
 - **Empty cells between a bracket and its figure no longer hide the tear.** `['Costs', '(', '', '1 384', '', ')']` still confirmed a positive 1,384: the neighbours looked at were the adjacent cells only. The nearest cell that prints something is read on each side.
 
 ## [Unreleased]
 
+### Added
+
+- **`McpCapabilities.advise`**, for a server of your own: what the person running it can do about a refusal, added under its reason.
+- **A `Dockerfile` for the MCP server.** It opens what is mounted under `/documents` and runs with `--network none`.
+
 ### Documentation
 
+- **[`docs/integrations`](docs/integrations/README.md): one page per client.** Claude Code, Claude Desktop, Codex CLI, Cursor, VS Code, the OpenAI Agents SDK, LangChain, LlamaIndex, the Anthropic SDK and the Vercel AI SDK, each with the sentence to copy where a client keeps the server's instructions from the model. `npm run integrations` runs the five programs as printed, against a stub model.
+- **The README starts from an empty folder.** It installs the PDF engine next to the package, makes a `File` from a path in Node, and runs the example from where npm puts it.
 - **The README says which pdf engine runs below Node 22.13.** The peer range admits `pdfjs-dist` 6.3, which needs Node 22.13; on Node 20, and on Node 22 before 22.13, every PDF was refused as `not-opened` with nothing saying why. Install `pdfjs-dist@~6.2` there.
 
 ### Fixed
 
+- **The server installed from an MCP registry reads PDFs.** A registry entry names one package, so its clients run `npx truecopy mcp` with no `pdfjs-dist`, and every PDF came back `no-engine`. Started that way, the command now has the same npm fetch the engine and starts again with it: 6.2 below Node 22.13, the newest otherwise. Without a registry to reach, it serves as before. `truecopy-mcp` is unchanged.
+- **A refusal for want of an engine says what to run.** Both commands add the `npx` line that brings an engine this Node can use, also when a newer `pdfjs-dist` than this Node can run is what refused the PDF.
 - **`sideBySide` parts a spreadsheet between two cells.** On a CSV, where one unit is one column, the gutter was set two whole columns left of the right table: two columns of the left table moved across and their amounts changed rows. A row of separators alone, which holds no fragment, no longer stops the whole reading under a repeated header either.
 - **Two shares that meet only on a rounding edge no longer prove a whole.** Five rows of the same amount printed at `1.00 %` and `1.01 %` were all declared proven, although no one rounding prints both.
 - **`sure` follows the columns `numberEdges` parted, not their text.** A column that hands its names to the next one changes its text without parting; read off the text it looked parted, and every column after it took the score of another.
