@@ -629,8 +629,14 @@ describe('rows', () => {
 		});
 
 		it.each([
-			['a header naming fewer columns', 'item,price\na,1,234.50\nb,2,345.10\nc,3,456.20'],
-			['decimals under such a header', 'label,amount\nRent,750,00\nPower,91,32'],
+			[
+				'a header naming fewer columns',
+				'item,price\na,1,234.50\nb,2,345.10\nc,3,456.20\nd,4,111.00\ne,5,222.00'
+			],
+			[
+				'decimals under such a header',
+				'label,amount\nRent,750,00\nPower,91,32\nTrain,68,00\nFood,12,40\nPhone,9,99'
+			],
 			['a name one space before its cents', 'RENT 750,00\nPOWER 91,32\nTRAIN 68,00']
 		])('leaves whole the rows whose commas sit in the figures: %s', (_, text) => {
 			const [page] = documentFromText(text, 'a.csv').pages;
