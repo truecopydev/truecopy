@@ -724,10 +724,38 @@ function delimiterOf(lines: string[]): string | null {
 		const counts = lines.map((line) => line.split(candidate).length - 1);
 		const usual = commonest(counts);
 		if (usual >= 1 && counts.filter((count) => count === usual).length >= lines.length * 0.8) {
-			return candidate;
+			return candidate === ',' && commasSitInFigures(lines, usual) ? null : candidate;
 		}
 	}
 	return null;
+}
+
+const COMMA_IN_A_FIGURE = /\d,(?=\d)/g;
+const ENDS_ON_CENTS = /\d,\d{2}\s*$/;
+const HAS_LETTER = /\p{L}/u;
+
+/** `RENT 750,00`: a name, one figure, and no other comma. */
+const isNameAndCents = (line: string): boolean =>
+	ENDS_ON_CENTS.test(line) && HAS_LETTER.test(line) && line.split(',').length === 2;
+
+/**
+ * Whether the commas of a file are, some or all, inside its figures.
+ *
+ * Two files say so themselves. One whose header names fewer columns than its
+ * rows have fields, by commas that sit between two digits: `item,price` over
+ * `a,1,234.50`. And one with a single comma per line, each closing a name on
+ * two digits: `RENT 750,00`. Split, both gave well-formed cells holding half a
+ * figure and not one doubt, so the rows come back whole as a quoted file's do.
+ */
+function commasSitInFigures(lines: string[], usual: number): boolean {
+	if (lines.every(isNameAndCents)) return true;
+	const named = lines[0].split(',').length - 1;
+	if (named < 1 || named >= usual || /\d/.test(lines[0])) return false;
+	const rows = lines.slice(1);
+	const explained = rows.filter(
+		(line) => (line.match(COMMA_IN_A_FIGURE) ?? []).length >= usual - named
+	);
+	return explained.length >= rows.length * 0.8;
 }
 
 /** The count that comes up most often. */
