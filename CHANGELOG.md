@@ -7,6 +7,12 @@ means and when one is published is [RELEASING.md](RELEASING.md).
 Entries land here under `## [Unreleased]`, with no version and no date. A
 release PR is what stamps them.
 
+## [Unreleased]
+
+### Added
+
+- **The Claude Code plugin starts the server and says when to check.** It carried the library's skill alone, so an agent that installed it still repeated a figure an OCR had misread. It now runs `truecopy mcp` at the version of its manifest, with a `check-figures` skill.
+
 ## [2.0.39] - 2026-12-22
 
 ### Added

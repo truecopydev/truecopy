@@ -15,14 +15,16 @@
  * skill would have gone on teaching a field that no longer exists, confidently,
  * to the one reader least able to notice.
  *
- * So four things are checked, all of them cheap:
+ * So five things are checked, all of them cheap:
  *
  *   1. every function the skill CALLS is still exported (against API.md, which
  *      the type checker generates - not a regular expression over the source);
  *   2. every entry point it names is still in `package.json`;
  *   3. the plugin manifest carries the version of the package it ships with;
  *   4. so does `server.json`, twice, because the MCP registry is the first to
- *      check it and only does so AFTER npm has published the tag.
+ *      check it and only does so AFTER npm has published the tag;
+ *   5. the server the plugin starts is that same version, and every tool the
+ *      `check-figures` skill names is one it answers.
  *
  * The version is pinned rather than left to the git SHA on purpose: the skill
  * documents a surface, so it should say WHICH surface. Bumping it belongs to
@@ -128,6 +130,25 @@ for (const [where, version] of [
 			`${where} says ${version} and the package is ${pkg.version} - bump both in the release`
 		);
 	}
+}
+
+/* 5. The plugin starts the version it ships with: unpinned, a skill written for
+ *    this one would drive whatever npm serves that day. The tool names are read
+ *    where they are declared, since a build may not exist yet. */
+const started = plugin.mcpServers?.truecopy?.args ?? [];
+if (!started.includes(`${pkg.name}@${pkg.version}`)) {
+	problems.push(
+		`.claude-plugin/plugin.json starts ${started.find((arg) => arg.startsWith(pkg.name)) ?? 'no truecopy'} ` +
+			`and the package is ${pkg.version} - bump both in the release`
+	);
+}
+const check = read('skills', 'check-figures', 'SKILL.md');
+const tools = new Set(
+	[...read('src', 'mcp.ts').matchAll(/\bname: '([a-z_]+)'/g)].map((match) => match[1])
+);
+for (const [, named] of check.matchAll(/`([a-z]+_[a-z_]+)`/g)) {
+	if (!tools.has(named))
+		problems.push(`check-figures names \`${named}\`, which the server does not answer`);
 }
 
 /* The registry refuses a description over 100 characters, and does so after

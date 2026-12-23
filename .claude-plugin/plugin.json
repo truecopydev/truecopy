@@ -1,12 +1,18 @@
 {
 	"name": "truecopy",
 	"version": "2.0.39",
-	"description": "Read tables out of a PDF, a paste, a CSV or an OCR page in TypeScript, and check the reading before anything downstream acts on it - including rows a model extracted.",
+	"description": "Checks the figures an agent quotes from a PDF, a Word file, a CSV or a paste against the document itself, and teaches it the truecopy library to read tables in TypeScript.",
 	"author": {
 		"name": "Florian Mousseau",
 		"url": "https://truecopy.dev"
 	},
 	"homepage": "https://truecopy.dev",
 	"repository": "https://github.com/truecopydev/truecopy",
-	"license": "MIT"
+	"license": "MIT",
+	"mcpServers": {
+		"truecopy": {
+			"command": "npx",
+			"args": ["-y", "truecopy@2.0.39", "mcp"]
+		}
+	}
 }
