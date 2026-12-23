@@ -1,6 +1,6 @@
 {
 	"name": "truecopy",
-	"version": "2.0.39",
+	"version": "2.0.40",
 	"description": "Checks the figures an agent quotes from a PDF, a Word file, a CSV or a paste against the document itself, and teaches it the truecopy library to read tables in TypeScript.",
 	"author": {
 		"name": "Florian Mousseau",
@@ -12,7 +12,7 @@
 	"mcpServers": {
 		"truecopy": {
 			"command": "npx",
-			"args": ["-y", "truecopy@2.0.39", "mcp"]
+			"args": ["-y", "truecopy@2.0.40", "mcp"]
 		}
 	}
 }
