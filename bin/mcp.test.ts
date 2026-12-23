@@ -83,6 +83,20 @@ const STATEMENT = onDisk(
 );
 
 describe('truecopy-mcp', () => {
+	it('answers a batch with one array, and a batch of notifications with nothing', async () => {
+		const ping = (id: number) => ({ jsonrpc: '2.0', id, method: 'ping' });
+		const note = { jsonrpc: '2.0', method: 'notifications/initialized' };
+		const { answers } = await drive([[ping(1), note, ping(2)], [note], []]);
+		expect(answers).toHaveLength(2);
+		expect(answers).toContainEqual([
+			expect.objectContaining({ id: 1, result: expect.anything() }),
+			expect.objectContaining({ id: 2, result: expect.anything() })
+		]);
+		expect(answers).toContainEqual(
+			expect.objectContaining({ id: null, error: expect.objectContaining({ code: -32600 }) })
+		);
+	});
+
 	it('opens, lists its tools and reads a document, over one stream', async () => {
 		const { answers } = await drive([
 			{ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } },

@@ -11,8 +11,8 @@ divides and compares. TypeScript, ESM, Node 20+, MIT, runs in a browser.
 
 ```sh
 npm install truecopy                 # pdfjs-dist is an optional peer, PDFs only
-npx truecopy a-document.pdf          # try it on a real file before writing any code
-npx truecopy --json a-document.pdf   # the same reading as data: rows, pages, cut, findings
+npx -y -p truecopy -p pdfjs-dist truecopy a-document.pdf   # try it on a real file before writing any code
+npx -y -p truecopy -p pdfjs-dist truecopy --json a-document.pdf   # the same reading as data: rows, pages, cut, findings
 ```
 
 ## Decide first whether this is the right tool
@@ -57,7 +57,7 @@ because of that distinction.
 Three fields decide how you write the rest, and each has a wrong first instinct:
 
 - **`findings`, never the sentences.** It is `warnings` with a `code` on it -
-  `blank-page`, `no-column`, `thin-column`, `merged-column`, `pages-disagree` -
+  `blank-page`, `no-column`, `thin-column`, `merged-column`, `slanted-page`, `pages-disagree` -
   plus the `page` and `column` it is about. Branch on the code. Matching the
   prose is what breaks the day a message is reworded.
 - **`merged-column` is the one to act on first.** A thin column was invented by

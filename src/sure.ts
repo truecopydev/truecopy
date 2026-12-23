@@ -350,7 +350,9 @@ export function sureCells(
 ): boolean[][][] {
 	const vouched = served(reading, proven, onNewCut);
 	return vouched.map((rows, p) =>
-		holdsTwoLines(reading.pages[p]) ? rows.map((cells) => cells.map(() => false)) : rows
+		holdsTwoLines(reading.pages[p]) || reading.document.pages[p].slant !== undefined
+			? rows.map((cells) => cells.map(() => false))
+			: rows
 	);
 }
 
@@ -378,8 +380,9 @@ export function sureCellsAcrossSplit(
 		const before = welded.pages[p];
 		// Per column of the split page, the column it was before the split, or null for a half.
 		const from = split.parted[p].flatMap((isParted, c) => (isParted ? [null, null] : [c]));
-		const silent = holdsTwoLines(split.unfolded[p] ? cells : before);
-		const sumsSilent = holdsTwoLines(cells);
+		const slanted = welded.document.pages[p].slant !== undefined;
+		const silent = slanted || holdsTwoLines(split.unfolded[p] ? cells : before);
+		const sumsSilent = slanted || holdsTwoLines(cells);
 		return cells.map((row, r) =>
 			row.map((_, c) => {
 				const origin = from[c];
@@ -392,6 +395,14 @@ export function sureCellsAcrossSplit(
 	});
 }
 
+/**
+ * Five groups of three behind a first one: a quadrillion, or integers glued.
+ *
+ * Three columns of whole numbers a space apart arrive as one item,
+ * `18 454 303 755 481 365`, whose shape is a perfect figure to a model.
+ */
+const GLUED_INTEGERS = /^\D{0,3}\d{1,3}(?:[ \u00a0\u202f\u2009]\d{3}){5}/;
+
 /** The cells a sum proves or a model serves, laid out like `pages`. */
 function served(reading: Reading, proven: boolean[][][], onNewCut: boolean): boolean[][][] {
 	const frozen = cellConfidence(reading);
@@ -401,8 +412,8 @@ function served(reading: Reading, proven: boolean[][][], onNewCut: boolean): boo
 			cells.map(
 				(held, c) =>
 					held ||
-					(frozen[p][r][c] ?? 0) >= CONFIDENT_ABOVE ||
-					(added?.[p][r][c] ?? 0) >= ADDED_ABOVE
+					(!GLUED_INTEGERS.test(reading.pages[p][r][c]) &&
+						((frozen[p][r][c] ?? 0) >= CONFIDENT_ABOVE || (added?.[p][r][c] ?? 0) >= ADDED_ABOVE))
 			)
 		)
 	);

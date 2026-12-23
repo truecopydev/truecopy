@@ -4,6 +4,7 @@ import { partedByFigures } from './figure-split.js';
 import { addedConfidence, holdsTwoLines, sureCells, sureCellsAcrossSplit } from './sure.js';
 import { readTable, type Finding } from './table.js';
 import { pdfWithText } from './kit.js';
+import type { PdfEngine } from './open.js';
 
 /*
  * The second model, pinned to the reference it was measured with.
@@ -494,5 +495,54 @@ describe('readTable with sure', () => {
 		const options = { figureEdges: true, pairedParentheses: true, sure: true };
 		const table = await readTable(file, { ...options, numberEdges: true });
 		expect(table.sure).toEqual((await readTable(file, options)).sure);
+	});
+});
+
+describe('three columns of whole numbers in one item', () => {
+	it('are a figure to the model, and no cell is sure of them', async () => {
+		const rows = [
+			'18 454 303 755 481 365',
+			'80 278 859 825 531 328',
+			'471 383 281 807 405 739',
+			'220 130 961 177 991 620',
+			'975 837 221 044 789 337',
+			'609 817 194 789 148 725'
+		];
+		const engine = {
+			getDocument: () => ({
+				destroy: () => Promise.resolve(),
+				promise: Promise.resolve({
+					numPages: 1,
+					getPage: () =>
+						Promise.resolve({
+							getViewport: () => ({ width: 595, height: 842 }),
+							cleanup: () => undefined,
+							getTextContent: () =>
+								Promise.resolve({
+									items: rows.flatMap((figures, r) => [
+										{
+											str: `Line ${r}`,
+											transform: [9, 0, 0, 9, 50, 700 - 15 * r],
+											width: 30,
+											height: 9
+										},
+										{
+											str: figures,
+											transform: [9, 0, 0, 9, 200, 700 - 15 * r],
+											width: 102,
+											height: 9
+										}
+									])
+								})
+						})
+				})
+			})
+		} as unknown as PdfEngine;
+		const { rows: read, sure } = await readTable(new File(['%PDF-'], 'a.pdf'), {
+			pdfjs: engine,
+			sure: true
+		});
+		expect(read.map((row) => row[1])).toEqual(rows);
+		expect(sure?.[0].map((row) => row[1])).not.toContain(true);
 	});
 });

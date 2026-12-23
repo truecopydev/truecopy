@@ -145,6 +145,19 @@ async function inTurn(work) {
 	}
 }
 
+/** The answer to one message, `null` when none is due. */
+async function answerTo(message) {
+	if (message?.method !== 'tools/call') return respond(message, world);
+	if (running >= READINGS_AT_ONCE && waiting.length >= MAX_WAITING) {
+		return {
+			jsonrpc: '2.0',
+			id: message.id ?? null,
+			error: { code: -32000, message: `busy: ${MAX_WAITING} readings already waiting, try again` }
+		};
+	}
+	return inTurn(() => respond(message, world));
+}
+
 async function take(line) {
 	if (line.trim() === '') return;
 	let message;
@@ -160,23 +173,19 @@ async function take(line) {
 	 * while one runs concludes the server is dead. Each answer is written by a
 	 * single call, so two of them cannot interleave on the stream.
 	 */
-	if (
-		message?.method === 'tools/call' &&
-		running >= READINGS_AT_ONCE &&
-		waiting.length >= MAX_WAITING
-	) {
-		send({
-			jsonrpc: '2.0',
-			id: message.id ?? null,
-			error: { code: -32000, message: `busy: ${MAX_WAITING} readings already waiting, try again` }
-		});
+	if (!Array.isArray(message)) {
+		const answer = await answerTo(message);
+		if (answer !== null) send(answer);
 		return;
 	}
-	const answer =
-		message?.method === 'tools/call'
-			? await inTurn(() => respond(message, world))
-			: await respond(message, world);
-	if (answer !== null) send(answer);
+	// A batch, which the 2025-03-26 revision makes a server accept: one array of
+	// answers, and nothing at all when it held notifications only.
+	if (message.length === 0) {
+		send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'empty batch' } });
+		return;
+	}
+	const answers = (await Promise.all(message.map(answerTo))).filter((answer) => answer !== null);
+	if (answers.length > 0) send(answers);
 }
 
 process.stdin.setEncoding('utf8');

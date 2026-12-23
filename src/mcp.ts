@@ -126,7 +126,14 @@ const FINDING_SCHEMA = {
 	properties: {
 		code: {
 			type: 'string',
-			enum: ['blank-page', 'no-column', 'thin-column', 'merged-column', 'pages-disagree']
+			enum: [
+				'blank-page',
+				'no-column',
+				'thin-column',
+				'merged-column',
+				'slanted-page',
+				'pages-disagree'
+			]
 		},
 		message: { type: 'string' },
 		page: { type: 'integer' },

@@ -12,6 +12,19 @@ release PR is what stamps them.
 ### Added
 
 - **The Claude Code plugin starts the server and says when to check.** It carried the library's skill alone, so an agent that installed it still repeated a figure an OCR had misread. It now runs `truecopy mcp` at the version of its manifest, with a `check-figures` skill.
+- **`slanted-page`, a doubt for a page whose lines lean.** Rows are cut on height, so past about half a degree across a page the end of a line was read on the next one, with no warning, `sure`, and confirmed by `verify` under the wrong label. The page is now named, `TextPage.slant` gives the angle, none of its cells is `sure`, and `verify` ties no value to one of its rows. The cells themselves are cut as before.
+
+### Fixed
+
+- **A figure keeps its sign through a currency symbol.** `findNumbers` read `-$2,500.00` and `($2,568.51)` as positives, and an en dash glued to its figure as no sign at all; `find_amounts` returned them so, and `verify` confirmed the positive. A cell holding only `(12.5%)` or `(20,54 €)` is a negative too; inside a sentence it stays an aside.
+- **`readNumber` no longer counts a unit as digits.** `12,50 %` read 1250, `2.47%` 247, `45,20)` 4520 and `1,250 EUR` 1.25: whatever followed the figure was counted when telling a decimal from a thousands group. `(20,54) €` and `20,54- €` read negative, `.500` a half.
+- **The curly apostrophe groups Swiss thousands.** Written `57’451.77`, a figure was cut in two and read 451.77.
+- **`verify` no longer confirms a wrong date.** `01/12/2025` was reduced to its first number, and confirmed by any page printing `01/02/2026`; `12:30` by `12:45`, `3/4` by `3/5`. A date, an hour or a reference is confirmed only where a cell prints it whole, and never contradicted, since the page may write it another way.
+- **`verify` reads an amount given with its currency code as a figure.** `597,19 EUR` was confirmed by `398 597,19 EUR`, and `18 554,15 EUR` by `-18 554,15 EUR`. `carriesText` no longer drops a hyphen that opens a number either.
+- **`sure` no longer vouches for whole-number columns glued into one cell.** `18 454 303 755 481 365` has the shape of one figure; six groups of digits are now never `sure` unless a sum proves them.
+- **A PDF is recognised by its bytes.** Saved without its extension or its type, it was refused as an image, or read as a paste of its own source.
+- **The MCP server answers a batch.** It offers revision 2025-03-26, which requires it, and answered nothing.
+- **A path or a buffer handed where a `File` is read says so**, and `compilePattern` matches nothing on a malformed profile instead of throwing.
 
 ## [2.0.39] - 2026-12-22
 

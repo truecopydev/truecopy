@@ -223,11 +223,13 @@ Nothing fails there: the pattern compiles, runs, and returns a plausible fractio
 ## A refusal you can say in your own language
 
 ```ts
+import { openDocument, UnreadableDocument } from 'truecopy';
+
 try {
 	await openDocument(file);
 } catch (error) {
 	if (error instanceof UnreadableDocument) {
-		// 'empty' | 'too-big' | 'no-text' | 'too-slow' | 'no-engine' | 'not-opened'
+		// 'empty' | 'too-big' | 'no-text' | 'too-slow' | 'no-engine' | 'not-opened' | 'binary'
 		showInYourOwnWords(error.reason);
 	}
 }

@@ -8,10 +8,9 @@
  * engine to get them.
  */
 
+import { SAME_ROW_TOLERANCE } from './same-row.js';
 import type { CoordinateUnit, Document, Place, PositionedItem, Row, TextPage } from './document.js';
 
-/** Vertical distance under which two items are on the same row. */
-const SAME_ROW_TOLERANCE = 3;
 /** How tall a superscript is, at most, next to the line it belongs to. */
 const SUPERSCRIPT_HEIGHT = 0.85;
 /** How far it rises above that line's baseline, at most, in units of its height. */

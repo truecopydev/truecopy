@@ -105,6 +105,13 @@ export interface TextPage {
 	 *  shifts word baselines across the page, so re-clustering by y splits real
 	 *  lines that the engine had right. */
 	lines?: string[];
+	/**
+	 * How far its lines lean, in degrees, on a page set or scanned askew. Only
+	 * there when the lean lifts one end of a line past the height that makes a
+	 * row: its cells may then sit on the row above or below, and the table says
+	 * `slanted-page`.
+	 */
+	slant?: number;
 }
 
 /**

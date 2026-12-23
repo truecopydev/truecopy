@@ -119,7 +119,8 @@ const withoutBrackets = (word: string): string => {
 const wordsOf = (text: string, brackets: Brackets): string[] =>
 	folded(text)
 		.split(' ')
-		.flatMap((word) => word.split('-'))
+		// A hyphen in front of a digit is a sign: cut there, `18 EUR` was carried by `-18 EUR`.
+		.flatMap((word) => word.split(/(?<!^)-|^-(?!\d)/))
 		.map((word) => (brackets === 'punctuation' ? withoutBrackets(word) : word))
 		.filter((word) => word !== '');
 

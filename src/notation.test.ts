@@ -602,3 +602,49 @@ describe('accentFree', () => {
 		expect(accentFree('')).toBe('');
 	});
 });
+
+describe('the sign and the unit of a figure', () => {
+	it.each([
+		['12,50 %', 12.5],
+		['2.47%', 2.47],
+		['1,250 EUR', 1250],
+		['45,20)', 45.2],
+		['.500', 0.5],
+		['12,50 EUR/part', 12.5],
+		['1\u2019234.56', 1234.56],
+		['(20,54) \u20AC', -20.54],
+		['689 357,35- \u20AC', -689357.35],
+		['(1,250) EUR', -1250],
+		['$(500)', -500],
+		['-$500', -500],
+		['\u201320', -20],
+		['12-mar', 12]
+	])('reads %s', (raw, value) => {
+		expect(readNumber(raw)).toBe(value);
+		expect(readDecimal(raw)).toBe(String(value));
+	});
+
+	it.each([
+		['Discount (45,20)', '(45,20)', -45.2],
+		['Discount (of 45,20)', ' 45,20)', 45.2],
+		['57\u2019451.77', '57\u2019451.77', 57451.77],
+		['-$7,346.98', '-$7,346.98', -7346.98],
+		['($2,568.51)', '($2,568.51)', -2568.51],
+		['\u20131,071.41', '\u20131,071.41', -1071.41],
+		['(12.5%)', '(12.5%)', -12.5],
+		['up (12.5%) on the year', '(12.5', 12.5],
+		['(185,74 \u20AC/part)', '(185,74', 185.74],
+		['Rent \u2013 750', ' 750', 750],
+		['$500', '500', 500]
+	])('finds the figure of %s with its sign', (text, raw, value) => {
+		expect(findNumbers(text)).toEqual([expect.objectContaining({ raw, value })]);
+	});
+
+	it('keeps an en dash between two figures a range', () => {
+		expect(findNumbers('10\u201320').map(({ value }) => value)).toEqual([10, 20]);
+	});
+
+	it('gives a token whose source compiles without the u flag', () => {
+		expect(numberToken().flags).toBe('');
+	});
+});

@@ -511,3 +511,82 @@ describe('verify', () => {
 		expect(checked[1].printed).toEqual(['183', '170']);
 	});
 });
+
+describe('a claim that is not one bare number', () => {
+	const standings = (cells: string[][], values: (string | number)[], label?: string) =>
+		verifyValues(
+			reading(cells, undefined, 'index'),
+			values.map((value) => ({ value, ...(label ? { label } : {}) }))
+		).map(({ standing }) => standing);
+
+	it('confirms a date only where the page prints that date', () => {
+		const page = [['01/02/2026', 'Rent', '12:45', '31.12.2025', '2026-02-10', '2026-03-01']];
+		expect(standings(page, ['01/02/2026', '12:45', '31.12.2025', '2026-02-10'])).toEqual(
+			Array(4).fill('confirmed')
+		);
+		expect(
+			standings(page, [
+				'01/02/2025',
+				'01/12/2026',
+				'1/02/2026',
+				'12:30',
+				'31.12.2024',
+				'2026-02-01'
+			])
+		).toEqual(Array(6).fill('not-found'));
+	});
+
+	it('does not find a short date inside a longer one', () => {
+		expect(standings([['13/5', '3/5']], ['3/5'])).toEqual(['confirmed']);
+		expect(standings([['13/5', '3/52']], ['3/5'])).toEqual(['not-found']);
+	});
+
+	it('does not confirm two figures by the first one', () => {
+		expect(standings([['Rent', '1,234.50', '7.25']], ['1,234.50 / 7.99'])).toEqual(['not-found']);
+	});
+
+	it('does not contradict a date written another way', () => {
+		expect(standings([['Closing', '2026-02-01']], ['01/02/2026'], 'Closing')).toEqual([
+			'not-found'
+		]);
+	});
+
+	it('keeps the sign and the leading digits of an amount in words', () => {
+		const page = [['Rent', '-18 554,15 EUR', '398 597,19 EUR']];
+		expect(standings(page, ['-18 554,15 EUR', '398 597,19 EUR'])).toEqual([
+			'confirmed',
+			'confirmed'
+		]);
+		expect(standings(page, ['18 554,15 EUR', '597,19 EUR', '398 EUR'])).toEqual(
+			Array(3).fill('not-found')
+		);
+	});
+
+	it('reads the sign of a figure through its symbol', () => {
+		const page = [['Fees', '(6 935,03) \u20AC', '-$2,500.00', '20,54 \u20AC']];
+		expect(standings(page, ['(6 935,03) \u20AC', '20,54 \u20AC'])).toEqual([
+			'confirmed',
+			'confirmed'
+		]);
+		expect(standings(page, ['6 935,03 \u20AC', '(20,54) \u20AC', 2500])).toEqual(
+			Array(3).fill('not-found')
+		);
+	});
+
+	it('ties nothing to a row of a slanted page', () => {
+		const table = reading([['Arcy', '69', 'paid']], [[null, SURE, null]]);
+		table.document.pages[0].slant = 1.3;
+		const answers = verifyValues(table, [
+			{ label: 'Arcy', value: 69 },
+			{ label: 'Arcy', value: 51 },
+			{ label: 'Arcy', value: 'paid' },
+			{ value: 69 }
+		]);
+		expect(answers.map(({ standing }) => standing)).toEqual([
+			'not-found',
+			'not-found',
+			'not-found',
+			'confirmed'
+		]);
+	});
+});
