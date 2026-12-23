@@ -211,3 +211,11 @@ describe('carriesNumber and the typographic minus', () => {
 		expect(carriesNumber('Solde \u2212123,45', '123,45')).toBe(false);
 	});
 });
+
+describe('a hyphen that is a sign', () => {
+	it('does not carry a negative as its positive', () => {
+		expect(carriesText('Rent -18 554,15 EUR', '18 554,15 EUR')).toBe(false);
+		expect(carriesText('Rent -18 554,15 EUR', '-18 554,15 EUR')).toBe(true);
+		expect(carriesText('Saint- 12 Denis', 'Saint-Denis')).toBe(true);
+	});
+});

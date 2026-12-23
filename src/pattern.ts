@@ -64,6 +64,8 @@ export interface CompileOptions {
  * throws: a bad rule must cost its own feature, not the whole reading.
  */
 export function compilePattern(raw: RawPattern, options: CompileOptions = {}): RegExp {
+	// The type promises a string; a profile served as JSON does not.
+	if (typeof raw?.source !== 'string' || typeof raw.flags !== 'string') return NEVER_MATCHES;
 	if (raw.source.length > LONGEST_REASONABLE_SOURCE) return NEVER_MATCHES;
 	if (NESTED_QUANTIFIER.test(raw.source)) return NEVER_MATCHES;
 	if (QUANTIFIED_ALTERNATION.test(raw.source)) return NEVER_MATCHES;

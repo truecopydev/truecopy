@@ -44,7 +44,9 @@ export type Standing = 'confirmed' | 'contradicted' | 'not-found';
 export interface ClaimedValue {
 	/**
 	 * The value. A number is always a figure. A string is a figure when it
-	 * holds a digit and no letter, and words otherwise.
+	 * holds one number and no letter, and words otherwise. A date, an hour or
+	 * a reference is confirmed only where a cell prints it as claimed, and never
+	 * contradicted: `2026-02-01` and `01/02/2026` are not compared.
 	 */
 	value: string | number;
 	/**
@@ -115,8 +117,29 @@ interface Lookup {
 const HAS_DIGIT = /\d/;
 const HAS_LETTER = /\p{L}/u;
 
+/**
+ * Digits a mark joins into something that is no quantity: a date, an hour, a
+ * reference, two figures around a slash. Read as a number, `01/02/2026` is its
+ * first two digits, and the claim `01/12/2025` was confirmed by that page.
+ */
+const JOINED = /\d(?:[-\u2013\u2212]| ?[/:] ?)\d/;
+const DOTTED = /\d([.,])(\d+)(?:\1(\d+))+/;
+
+function isCompound(value: string): boolean {
+	if (JOINED.test(value)) return true;
+	const dotted = DOTTED.exec(value);
+	// The same mark twice groups thousands, by threes, or groups nothing.
+	return (
+		dotted !== null && dotted[0].split(dotted[1]).some((run, at) => at > 0 && run.length !== 3)
+	);
+}
+
 const isFigure = (value: string | number): boolean =>
-	typeof value === 'number' || (HAS_DIGIT.test(value) && !HAS_LETTER.test(value));
+	typeof value === 'number' ||
+	(HAS_DIGIT.test(value) && !HAS_LETTER.test(value) && !isCompound(value));
+
+/** One figure beside the word it is counted in: `18 554,15 EUR`, `12 pieces`. */
+const FIGURE_AND_WORD = /^[-+\u2212\u2013(]*\d\P{L}*\p{L}+\.?$/u;
 
 /**
  * The claimed figure as a decimal written out, or `null` when it is none.
@@ -439,6 +462,9 @@ function seenAnywhere(scope: Line[], sought: string, lookup: Lookup): CheckedVal
 	return { standing: 'not-found', labelled: false };
 }
 
+const slanted = (line: Line, lookup: Lookup): boolean =>
+	lookup.table.document.pages[line.at].slant !== undefined;
+
 /**
  * A figure claimed under a label answers from the rows that label names and
  * from no other. When the document prints the label nowhere, the figure is
@@ -452,16 +478,51 @@ function checkFigure(claim: ClaimedValue, sought: string, lookup: Lookup): Check
 	const named = namedBy(scope, claim.label);
 	if (named.rows.length === 0) return { standing: 'not-found', labelled: false };
 	for (const line of named.rows) {
+		// The row is the whole of a labelled answer, and a slanted page has no sure row.
+		if (slanted(line, lookup)) break;
 		const cell = cellPrinting(line, sought, lookup);
 		if (cell !== -1) return confirmedBy(line, cell, true, lookup.table);
 	}
-	if (named.opening) return refusedBy(named.rows, scope, sought, lookup);
+	if (named.opening && !named.rows.some((line) => slanted(line, lookup)))
+		return refusedBy(named.rows, scope, sought, lookup);
 	return {
 		standing: 'not-found',
 		labelled: true,
 		page: named.rows[0].page,
 		row: named.rows[0].number
 	};
+}
+
+const spaceless = (text: string): string => text.replace(/\s+/g, '');
+
+/** Whether a text holds this one, and no digit or mark of a longer one on either side. */
+function holdsWhole(text: string, sought: string): boolean {
+	for (let at = text.indexOf(sought); at !== -1; at = text.indexOf(sought, at + 1)) {
+		const before = text.slice(0, at);
+		const after = text.slice(at + sought.length);
+		if (!/\d[-/:.,]?$/.test(before) && !/^[-/:.,]?\d/.test(after)) return true;
+	}
+	return false;
+}
+
+/**
+ * Whether the row prints the digits of a claim in words, and not only its words.
+ *
+ * `carriesText` asks for the words in order: `597,19 EUR` is carried by
+ * `398 597,19 EUR`, and a date in hyphens by the pieces of two others. So a
+ * figure beside its unit must also be a figure a cell prints, sign included,
+ * and a date must stand whole in one cell.
+ */
+function printsItsDigits(line: Line, claim: ClaimedValue, lookup: Lookup): boolean {
+	const value = String(claim.value).trim();
+	if (isCompound(value) && !HAS_LETTER.test(value)) {
+		return line.cells.some((cell) => holdsWhole(spaceless(cell), spaceless(value)));
+	}
+	if (!FIGURE_AND_WORD.test(value)) return true;
+	// It opens on a digit, so it holds a figure and that figure reads.
+	const [figure] = figuresIn(value) as [string];
+	const sought = readDecimal(figure, lookup.mark, lookup.brackets) as string;
+	return cellPrinting(line, sought, lookup) !== -1;
 }
 
 /**
@@ -475,7 +536,12 @@ function checkWords(claim: ClaimedValue, lookup: Lookup): CheckedValue {
 	if (String(claim.value).trim() === '') return { standing: 'not-found', labelled: false };
 	const scope = lookup.lines.filter((line) => claim.page === undefined || line.page === claim.page);
 	const sought = `${claim.label ?? ''} ${String(claim.value)}`;
-	const line = scope.find((candidate) => carriesText(candidate.cells.join(' '), sought));
+	const line = scope.find(
+		(candidate) =>
+			!(claim.label?.trim() && slanted(candidate, lookup)) &&
+			carriesText(candidate.cells.join(' '), sought) &&
+			printsItsDigits(candidate, claim, lookup)
+	);
 	if (line === undefined) return { standing: 'not-found', labelled: false };
 	return {
 		standing: 'confirmed',

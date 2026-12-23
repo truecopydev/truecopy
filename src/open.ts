@@ -11,6 +11,7 @@
 
 import type { Document, PositionedItem, TextPage } from './document.js';
 import { documentFrom, documentFromText, pageFrom } from './layout.js';
+import { SAME_ROW_TOLERANCE } from './same-row.js';
 import { documentFromDocx, documentFromOdt } from './office.js';
 import { looksLikeArchive, UnreadableArchive } from './zip.js';
 
@@ -388,6 +389,40 @@ function displayedOrigin(item: number[], frame: DisplayedFrame): [number, number
 	return [x, frame.height - deviceY];
 }
 
+/** Folded into a quarter turn: a page turned by 90 leans no more than one upright. */
+const leanOf = ([a, b]: number[]): number => {
+	const degrees = (Math.atan2(b, a) * 180) / Math.PI;
+	return degrees - 90 * Math.round(degrees / 90);
+};
+
+/**
+ * The lean of a page's lines, or nothing when it moves no row.
+ *
+ * The median of its items, so a slanted watermark says nothing of the page.
+ * Rows are cut on height alone: past the tolerance they are cut with, the end
+ * of a line is read on the next one, every cell well formed.
+ */
+function slantOf(items: unknown[], placed: PositionedItem[]): number | undefined {
+	const leans = items
+		.filter((item) => /\S/.test(String((item as { str?: unknown }).str ?? '')))
+		.map((item) => leanOf((item as { transform: number[] }).transform))
+		.sort((one, other) => one - other);
+	const lean = leans[Math.floor(leans.length / 2)] ?? 0;
+	const left = placed.reduce((least, { x }) => Math.min(least, x), Infinity);
+	const right = placed.reduce((most, { x }) => Math.max(most, x), -Infinity);
+	const rise = Math.abs(Math.tan((lean * Math.PI) / 180)) * (right - left);
+	return rise > SAME_ROW_TOLERANCE ? lean : undefined;
+}
+
+/**
+ * Whether the bytes open on a PDF header, whatever the file is called.
+ *
+ * A download saved without its extension, or a Blob with no type, was refused
+ * as an image, and an uncompressed PDF was read as a paste of its own source.
+ */
+const opensAsPdf = (data: ArrayBuffer): boolean =>
+	new TextDecoder('latin1').decode(data.slice(0, 5)) === '%PDF-';
+
 /** What a `.docx` says it is, when the browser knows. */
 const WORD_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -480,6 +515,11 @@ async function openOffice(bytes: Uint8Array, file: File, limits: Limits): Promis
 /** Open a dropped file. The only path. The document carries the digest of the bytes it was read from. */
 export async function openDocument(file: File, options: OpenOptions = {}): Promise<Document> {
 	const limits = { ...DEFAULT_LIMITS, ...options };
+	if (typeof file?.arrayBuffer !== 'function') {
+		throw new TypeError(
+			'truecopy reads a File, not a path or a buffer: in Node, new File([await readFile(path)], path).'
+		);
+	}
 	if (file.size === 0) throw new UnreadableDocument('empty', 'This file is empty.');
 	if (file.size > limits.maximumBytes) {
 		const megabytes = Math.round(limits.maximumBytes / 1048576);
@@ -503,7 +543,8 @@ async function openBytes(
 	limits: Limits,
 	options: OpenOptions
 ): Promise<Document> {
-	const looksLikePdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+	const looksLikePdf =
+		file.type === 'application/pdf' || /\.pdf$/i.test(file.name) || opensAsPdf(data);
 	if (!looksLikePdf) {
 		const bytes = new Uint8Array(data);
 		if (looksLikeArchive(bytes)) return openOffice(bytes, file, limits);
@@ -706,13 +747,15 @@ async function textPageOf(
 		options.rotatedPages && viewport.transform
 			? { transform: viewport.transform, height: viewport.height }
 			: undefined;
+	const items = positionedItems(content.items, frame);
 	const text = pageFrom(
 		pageNumber,
 		viewport.width,
 		viewport.height,
-		positionedItems(content.items, frame),
+		items,
 		options.superscripts ?? false
 	);
+	const slant = slantOf(content.items, items);
 	page.cleanup();
-	return text;
+	return slant === undefined ? text : { ...text, slant };
 }

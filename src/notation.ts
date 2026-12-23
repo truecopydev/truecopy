@@ -82,7 +82,33 @@ const AROUND_NUMBER = " \\t\\u00A0\\u202F\\u2009'";
  * `cite.carriesNumber`, the check that exists to catch a model inventing a
  * figure.
  */
-const GROUPS_THOUSANDS = " \\u00A0\\u202F\\u2009'";
+const GROUPS_THOUSANDS = " \\u00A0\\u202F\\u2009'\\u2019";
+
+/** The symbols a page sets against a figure, on either side of it. */
+const CURRENCY = '\u20AC$\u00A3\u00A5';
+
+/** Every way a page prints a minus: the hyphen, U+2212 and, glued to its figure, the en dash. */
+const SIGNS = '-\\u2212\\u2013';
+
+/** Latin letters by range: the source of `numberToken` must also compile without the `u` flag. */
+const LETTERS = 'A-Za-z\\u00C0-\\u024F';
+
+/**
+ * What may open a number: a sign, a bracket, blanks.
+ *
+ * A currency symbol is taken only BEHIND a sign or a bracket: `-$2,500.00` and
+ * `($2,568.51)` lost theirs when the match started at the digits. `$500`
+ * still starts at its digits.
+ *
+ * An en dash is a sign only where nothing it could join stands before it and
+ * its figure follows at once: `10\u201320` is a range, `Rent \u2013 750` a heading.
+ */
+const OPENING = [
+	`(?:[-\\u2212]|(?<![${LETTERS}\\d)%${CURRENCY}])\\u2013(?=[(\\d${CURRENCY}]))[ \\u00A0]?[${CURRENCY}][${AROUND_NUMBER}]{0,2}`,
+	`\\([${AROUND_NUMBER}]{0,12}[${SIGNS}]?[${CURRENCY}][${AROUND_NUMBER}]{0,12}`,
+	`(?<![${LETTERS}\\d)%${CURRENCY}])\\u2013(?=[\\d(])\\(?`,
+	`[-+\\u2212]?\\(?[${AROUND_NUMBER}]{0,12}`
+].join('|');
 
 /**
  * A token that could be a number.
@@ -111,14 +137,30 @@ const GROUPS_THOUSANDS = " \\u00A0\\u202F\\u2009'";
 export function numberToken(decimals?: number): RegExp {
 	const fraction = decimals === undefined ? `(?:[.,]\\d+)?` : `[.,]\\d{${decimals}}(?!\\d)`;
 	const grouped = `\\d{1,3}(?:[${GROUPS_THOUSANDS}.,]\\d{3})+(?!\\d)`;
-	return new RegExp(
-		`(?<![\\d.,/])[-+\u2212]?\\(?[${AROUND_NUMBER}]{0,12}(?:${grouped}|\\d+)${fraction}\\)?[-\u2212]?`
-	);
+	const number = `(?:${grouped}|\\d+)${fraction}`;
+	// A unit inside the brackets keeps the sign only where the cell holds nothing
+	// else: `(12.5%)` alone is a negative, `up (12.5%) on the year` is an aside.
+	const alone = `(?<=^\\s*)\\([${AROUND_NUMBER}]{0,12}${number}[${AROUND_NUMBER}]{0,2}[%${CURRENCY}][${AROUND_NUMBER}]{0,2}\\)(?=\\s*$)`;
+	return new RegExp(`(?<![\\d.,/])(?:${alone}|(?:${OPENING})${number}\\)?[-\\u2212]?)`);
 }
 
 /** U+2212, the typographic minus that typeset statements print in place of the
  *  hyphen. Ignored, `\u2212123,45` read as a credit of 123,45. */
 const MINUS_SIGN = '\u2212';
+
+/** The en dash, which many statements print for a minus in front of a figure. */
+const EN_DASH = '\u2013';
+
+/**
+ * The unit a figure is written with, taken off before its sign is looked for.
+ *
+ * `(20,54) \u20AC` and `20,54- \u20AC` end on their unit, so neither bracket nor
+ * minus was seen: the first read as nothing at all, the second as positive.
+ */
+const UNIT_BEHIND = new RegExp(`([-\\d)\\u2212])(?:\\s*[%${CURRENCY}]|\\s+[A-Z]{3})$`);
+const UNIT_AHEAD = new RegExp(`^[${CURRENCY}]\\s*(?=[${SIGNS}(\\d])`);
+const withoutUnit = (text: string): string =>
+	text.replace(UNIT_BEHIND, '$1').replace(UNIT_AHEAD, '');
 
 /**
  * Peel the sign off a token.
@@ -150,12 +192,13 @@ const endsWithMinus = (text: string): boolean => text.endsWith('-') || text.ends
 function stripSign(text: string, brackets: Brackets = 'sign'): { negative: boolean; body: string } {
 	// A trailing minus OUTSIDE the brackets comes off first: left on, `(123,45)-`
 	// kept its closing bracket in the body and read -12345.
-	const outside = endsWithMinus(text);
-	let body = outside ? text.slice(0, -1) : text;
+	const figure = withoutUnit(text);
+	const outside = endsWithMinus(figure);
+	let body = outside ? figure.slice(0, -1) : figure;
 	let negative = outside;
 	if (/^\(.*\)$/.test(body)) {
 		negative ||= brackets === 'sign';
-		body = body.slice(1, -1);
+		body = withoutUnit(body.slice(1, -1).trim());
 	} else if (body.startsWith('(')) {
 		body = body.slice(1);
 	}
@@ -163,7 +206,7 @@ function stripSign(text: string, brackets: Brackets = 'sign'): { negative: boole
 		negative = true;
 		body = body.slice(0, -1);
 	}
-	if (body.startsWith('-') || body.startsWith(MINUS_SIGN)) {
+	if (['-', MINUS_SIGN, EN_DASH].some((sign) => body.startsWith(sign))) {
 		negative = true;
 		body = body.slice(1);
 	}
@@ -206,7 +249,7 @@ function normaliseSeparators(text: string): string {
 	 * per share, printed that way by the document itself.
 	 */
 	const ahead = text.slice(0, last);
-	if (/^0+$/.test(ahead)) return `${ahead}.${text.slice(last + 1)}`;
+	if (/^0*$/.test(ahead)) return `${ahead}.${text.slice(last + 1)}`;
 
 	/*
 	 * A thousands group is exactly three digits, so only a run of exactly three
@@ -251,7 +294,12 @@ function normaliseSeparators(text: string): string {
 
 /** Currency marks, every kind of space, and the Swiss apostrophe. None of them
  *  carries a digit, so none of them survives into the reading. */
-const NOT_IN_NUMBER = /[€$£¥\s']/g;
+const NOT_IN_NUMBER = /[€$£¥\s'\u2019]/g;
+
+/** What a figure is made of once the rest is gone. Anything behind it is not a
+ *  digit of it: counted as one, the `%` of `12,50 %` made a thousands group of
+ *  `50%` and read 1250. */
+const FIGURE = /^[\d.,]*\d/;
 
 /** Which mark a document puts before its decimals. */
 export type DecimalMark = ',' | '.';
@@ -329,7 +377,8 @@ function normalisedBody(
 	const { negative, body } = stripSign(raw.trim(), brackets);
 	const digits = body.replace(NOT_IN_NUMBER, '');
 	if (!/\d/.test(digits)) return null;
-	const normalised = decimal ? normaliseAgainst(digits, decimal) : normaliseSeparators(digits);
+	const figure = FIGURE.exec(digits)?.[0] ?? digits;
+	const normalised = decimal ? normaliseAgainst(figure, decimal) : normaliseSeparators(figure);
 	return { negative, normalised };
 }
 

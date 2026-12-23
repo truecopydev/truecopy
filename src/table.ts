@@ -64,6 +64,8 @@ export type Doubt =
 	 * out of 162 on a real property schedule.
 	 */
 	| 'merged-column'
+	/** The lines lean far enough for a cell to be read on the row above or below. */
+	| 'slanted-page'
 	/** The pages were not cut the same way, so they are probably not one table. */
 	| 'pages-disagree';
 
@@ -304,6 +306,19 @@ function mergedColumns(page: TextPage, rows: string[][], mark: DecimalMark): Fin
 	});
 }
 
+const leaning = (page: TextPage): Finding[] =>
+	page.slant === undefined
+		? []
+		: [
+				{
+					code: 'slanted-page',
+					page: page.pageNumber,
+					message:
+						`the lines of page ${page.pageNumber} lean by ${Math.abs(page.slant).toFixed(1)} degrees - ` +
+						`a cell may be read on the row above or below its own`
+				}
+			];
+
 function complainAbout(
 	page: TextPage,
 	rows: string[][],
@@ -336,7 +351,11 @@ function complainAbout(
 	// A document that settles no decimal mark gets no merged-column doubt: without
 	// it, a fraction cannot be told from a thousands group, so nothing here is
 	// CERTAIN and a doubt this library cannot substantiate is one it does not raise.
-	return [...thinColumns(page, rows), ...(mark === null ? [] : mergedColumns(page, rows, mark))];
+	return [
+		...leaning(page),
+		...thinColumns(page, rows),
+		...(mark === null ? [] : mergedColumns(page, rows, mark))
+	];
 }
 
 /** Pages that were cut differently from the others. One page out of step is

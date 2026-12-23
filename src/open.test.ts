@@ -9,6 +9,7 @@ import {
 	type OpenOptions,
 	type PdfEngine
 } from './open.js';
+import { readTable } from './table.js';
 import { explainDocument } from './explain.js';
 import { docxWithBody, docxWithText, odtWithText, pdfWithPages, pdfWithText } from './kit.js';
 
@@ -781,5 +782,69 @@ describe('glyph height', () => {
 		expect(positionedItems([from([1, 0, 0, 1, 5, 9], 'avec', 10, 6.5)])).toEqual([
 			{ text: 'avec', x: 5, y: 9, width: 10, height: 6.5 }
 		]);
+	});
+});
+
+describe('a file recognised by its bytes', () => {
+	const words = [{ x: 50, y: 700, word: 'Rent 750' }];
+
+	it('opens a PDF that lost its name and its type', async () => {
+		const document = await openDocument(new File([pdfWithText(words)], 'download'));
+		expect(document.origin).toBe('pdf');
+	});
+
+	it('says what it reads when handed a path', async () => {
+		await expect(openDocument('statement.pdf' as never)).rejects.toThrow(/reads a File/);
+	});
+});
+
+describe('a slanted page', () => {
+	const engine = (degrees: number, turn = 0): PdfEngine => {
+		const lean = Math.tan((degrees * Math.PI) / 180);
+		const angle = ((degrees + turn) * Math.PI) / 180;
+		const items = ['Arcy', '51 %', ' '].map((str, i) => ({
+			str,
+			transform: [Math.cos(angle), Math.sin(angle), 0, 1, 60 + 400 * i, 700 + 400 * i * lean]
+		}));
+		return {
+			getDocument: () => ({
+				promise: Promise.resolve({
+					numPages: 1,
+					getPage: () =>
+						Promise.resolve({
+							getViewport: () => ({ width: 595, height: 842 }),
+							getTextContent: () =>
+								Promise.resolve({ items: [{ type: 'beginMarkedContent' }, ...items] }),
+							cleanup: () => undefined
+						})
+				}),
+				destroy: () => Promise.resolve()
+			})
+		} as unknown as PdfEngine;
+	};
+	const slant = async (degrees: number, turn?: number) =>
+		(await openDocument(new File(['%PDF-'], 'a.pdf'), { pdfjs: engine(degrees, turn) })).pages[0]
+			.slant;
+
+	it('is named once a line rises past the height of a row', async () => {
+		expect(await slant(1.3)).toBeCloseTo(1.3);
+		expect(await slant(-1.3)).toBeCloseTo(-1.3);
+	});
+
+	it('says nothing of a page that is straight, barely leaning, or turned', async () => {
+		expect(await slant(0)).toBeUndefined();
+		expect(await slant(0.3)).toBeUndefined();
+		expect(await slant(0, 90)).toBeUndefined();
+	});
+
+	it('is a doubt of the table, and leaves no cell sure', async () => {
+		const table = await readTable(new File(['%PDF-'], 'a.pdf'), {
+			pdfjs: engine(1.3),
+			sure: true
+		});
+		expect(table.findings).toContainEqual(
+			expect.objectContaining({ code: 'slanted-page', page: 1 })
+		);
+		expect(table.sure?.flat(2)).not.toContain(true);
 	});
 });

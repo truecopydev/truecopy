@@ -75,3 +75,9 @@ describe('countMatches', () => {
 		expect(countMatches('nothing here', /solde/)).toBe(0);
 	});
 });
+
+describe('a profile that is not the shape it was typed as', () => {
+	it.each([null, {}, { source: 'a' }])('matches nothing on %j rather than throwing', (raw) => {
+		expect(compilePattern(raw as never).test('a')).toBe(false);
+	});
+});
