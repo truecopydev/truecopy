@@ -9,6 +9,10 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+### Added
+
+- **The MCP registry entry names an icon.** It carried none, so every directory that reads the registry drew a blank one beside truecopy. `server.json` now points at the sign served by truecopy.dev.
+
 ### Fixed
 
 - **A comma file whose figures hold commas is no longer cut through them.** `item,price` over `a,1,234.50`, or `RENT 750,00` line after line, came back as well-formed cells holding half a figure each, with no doubt raised: `find_amounts` returned 234.50. Where the header names fewer columns than the rows have fields because of commas between digits, or every line is a name followed by one figure with cents (`RENT 750,00`), the rows now come back whole with the `no-column` doubt, as those of a quoted file do. Write such a file with `;` or a tab to have it cut.

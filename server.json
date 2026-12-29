@@ -9,6 +9,18 @@
 	},
 	"websiteUrl": "https://github.com/truecopydev/truecopy#use-it-from-an-assistant-with-nothing-installed",
 	"version": "2.0.40",
+	"icons": [
+		{
+			"src": "https://truecopy.dev/icon-400.png",
+			"mimeType": "image/png",
+			"sizes": ["400x400"]
+		},
+		{
+			"src": "https://truecopy.dev/favicon.svg",
+			"mimeType": "image/svg+xml",
+			"sizes": ["any"]
+		}
+	],
 	"packages": [
 		{
 			"registryType": "npm",
