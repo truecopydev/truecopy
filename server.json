@@ -8,7 +8,7 @@
 		"source": "github"
 	},
 	"websiteUrl": "https://github.com/truecopydev/truecopy#use-it-from-an-assistant-with-nothing-installed",
-	"version": "2.0.40",
+	"version": "2.0.41",
 	"icons": [
 		{
 			"src": "https://truecopy.dev/icon-400.png",
@@ -26,7 +26,7 @@
 			"registryType": "npm",
 			"registryBaseUrl": "https://registry.npmjs.org",
 			"identifier": "truecopy",
-			"version": "2.0.40",
+			"version": "2.0.41",
 			"runtimeHint": "npx",
 			"transport": {
 				"type": "stdio"

@@ -9,6 +9,8 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+## [2.0.41] - 2026-12-29
+
 ### Added
 
 - **The MCP registry entry names an icon.** It carried none, so every directory that reads the registry drew a blank one beside truecopy. `server.json` now points at the sign served by truecopy.dev.
