@@ -59,6 +59,12 @@ describe('citedText', () => {
 		expect(carriesNumber('total 2 415 065,40', '2 415 065')).toBe(false);
 	});
 
+	it('counts a row cited twice once, so it is never joined to itself', () => {
+		const rows = [['345', '12'], ['67']];
+		expect(citedText(rows, [0, 0, 1, 0])).toBe('345 12 67');
+		expect(carriesNumber(citedText(rows, [0, 0]), '12345')).toBe(false);
+	});
+
 	it('reads citations against the numbering the model saw', () => {
 		expect(citedText([['a'], ['b']], [41], 40)).toBe('b');
 	});

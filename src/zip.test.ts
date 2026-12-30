@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { docxWithBody } from './kit.js';
-import { fileFromArchive, looksLikeArchive, UnreadableArchive } from './zip.js';
+import { crc32, fileFromArchive, looksLikeArchive, UnreadableArchive } from './zip.js';
 
 const BODY = 'word/document.xml';
 
@@ -161,5 +161,79 @@ describe('an archive that does not end on its own record', () => {
 		withComment.set(new TextEncoder().encode('hello'), bytes.byteLength);
 		const body = await fileFromArchive(withComment, BODY, 5_000_000);
 		expect(new TextDecoder().decode(body)).toContain('Article 1');
+	});
+});
+
+/** A ZIP of stored entries, written by hand so that two of them can share a
+ *  name: no archiver will produce that, and it is the case being refused. */
+function storedArchive(files: { name: string; text: string }[]): Uint8Array {
+	const encoder = new TextEncoder();
+	const locals: Uint8Array[] = [];
+	const directory: Uint8Array[] = [];
+	let offset = 0;
+	for (const file of files) {
+		const name = encoder.encode(file.name);
+		const content = encoder.encode(file.text);
+		const header = (signature: number, length: number, at: number): Uint8Array => {
+			const bytes = new Uint8Array(length + name.byteLength);
+			const view = new DataView(bytes.buffer);
+			view.setUint32(0, signature, true);
+			view.setUint32(at, crc32(content), true);
+			view.setUint32(at + 4, content.byteLength, true);
+			view.setUint32(at + 8, content.byteLength, true);
+			view.setUint16(at + 12, name.byteLength, true);
+			bytes.set(name, length);
+			return bytes;
+		};
+		const local = header(0x04034b50, 30, 14);
+		const entry = header(CENTRAL, 46, 16);
+		new DataView(entry.buffer).setUint32(42, offset, true);
+		locals.push(local, content);
+		directory.push(entry);
+		offset += local.byteLength + content.byteLength;
+	}
+	const end = new Uint8Array(22);
+	const view = new DataView(end.buffer);
+	view.setUint32(0, END, true);
+	view.setUint16(8, files.length, true);
+	view.setUint16(10, files.length, true);
+	view.setUint32(
+		12,
+		directory.reduce((size, entry) => size + entry.byteLength, 0),
+		true
+	);
+	view.setUint32(16, offset, true);
+	const parts = [...locals, ...directory, end];
+	const whole = new Uint8Array(parts.reduce((size, part) => size + part.byteLength, 0));
+	let at = 0;
+	for (const part of parts) {
+		whole.set(part, at);
+		at += part.byteLength;
+	}
+	return whole;
+}
+
+describe('an archive two readers would open differently', () => {
+	it('reads the hand-written archive when it is sound', async () => {
+		const bytes = storedArchive([{ name: BODY, text: 'TOTAL 100' }]);
+		expect(new TextDecoder().decode(await fileFromArchive(bytes, BODY, 5_000_000))).toBe(
+			'TOTAL 100'
+		);
+	});
+
+	it('refuses an entry held twice rather than choosing one', async () => {
+		const bytes = storedArchive([
+			{ name: BODY, text: 'TOTAL 100' },
+			{ name: BODY, text: 'TOTAL 900' }
+		]);
+		expect(await reasonOf(bytes)).toBe('unsupported-archive');
+		await expect(fileFromArchive(bytes, BODY, 5_000_000)).rejects.toThrow(/twice/);
+	});
+
+	it('refuses an entry its local header names otherwise', async () => {
+		const bytes = storedArchive([{ name: BODY, text: 'TOTAL 100' }]);
+		// The first copy of the name is the local header's; the directory keeps its own.
+		bytes[30] = 'x'.charCodeAt(0);
+		expect(await reasonOf(bytes)).toBe('unsupported-archive');
 	});
 });

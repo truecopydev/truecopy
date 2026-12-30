@@ -345,6 +345,18 @@ describe('documentFromOdt', () => {
 		expect(document.text).toBe('Seul\nHors rang');
 	});
 
+	it('refuses tables whose rows are each allowed and together are not', async () => {
+		// Each row is as wide as a sheet may be, so the bound on a row lets every
+		// one of them through: two hundred of them keep three million fields.
+		const row =
+			'<w:tr><w:tc><w:tcPr><w:gridSpan w:val="16384"/></w:tcPr><w:p><w:r><w:t>A</w:t></w:r></w:p></w:tc></w:tr>';
+		await expect(
+			read(await docxWithBody(`<w:tbl>${row.repeat(200)}</w:tbl>`))
+		).rejects.toMatchObject({ reason: 'entry-too-big' });
+		const few = await read(await docxWithBody(`<w:tbl>${row.repeat(3)}</w:tbl>`));
+		expect(few.text.split('\n')).toHaveLength(3);
+	});
+
 	it('refuses a span wider than any sheet rather than allocating it', async () => {
 		// Thirty bytes of markup asking for a billion columns: the grid is built
 		// from that number, so believing it would take the memory of the tab.

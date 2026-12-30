@@ -265,4 +265,24 @@ describe('a client that sends too much', () => {
 		expect(answers.filter((a) => a.error?.code === -32600)).toHaveLength(1);
 		expect(answers.find((a) => a.id === 7)?.result).toBeDefined();
 	});
+
+	it('refuses a batch over 64 messages and goes on answering the next line', async () => {
+		const ping = (id: number) => ({ jsonrpc: '2.0', id, method: 'ping' });
+		const { out } = await drive([
+			Array.from({ length: 65 }, (_, id) => ({ jsonrpc: '2.0', id, method: 'tools/list' })),
+			Array.from({ length: 64 }, (_, id) => ping(id)),
+			ping(7)
+		]);
+		const lines = out
+			.split('\n')
+			.filter((line) => line.trim() !== '')
+			.map((line) => JSON.parse(line) as Answer | Answer[]);
+		const refused = lines.find((line) => !Array.isArray(line) && line.error !== undefined);
+		expect((refused as Answer).error).toEqual({
+			code: -32600,
+			message: 'batch over 64 messages, refused'
+		});
+		expect(lines.find((line) => Array.isArray(line))).toHaveLength(64);
+		expect(lines.some((line) => !Array.isArray(line) && line.id === 7)).toBe(true);
+	});
 });

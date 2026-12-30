@@ -119,6 +119,12 @@ let pending = '';
  */
 const MAX_MESSAGE_BYTES = 1024 * 1024;
 const MAX_WAITING = 32;
+/*
+ * A batch is answered whole, in one array held in memory until its last call
+ * is done. A line under the size limit still holds twenty thousand
+ * `tools/list`, and each of them answers with the whole catalogue.
+ */
+const MAX_BATCH = 64;
 let skippingTooLong = false;
 
 /*
@@ -182,6 +188,14 @@ async function take(line) {
 	// answers, and nothing at all when it held notifications only.
 	if (message.length === 0) {
 		send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'empty batch' } });
+		return;
+	}
+	if (message.length > MAX_BATCH) {
+		send({
+			jsonrpc: '2.0',
+			id: null,
+			error: { code: -32600, message: `batch over ${MAX_BATCH} messages, refused` }
+		});
 		return;
 	}
 	const answers = (await Promise.all(message.map(answerTo))).filter((answer) => answer !== null);

@@ -74,7 +74,10 @@ export function citedText(
 	cells: CellJoin = 'joined'
 ): string {
 	const glue = cells === 'apart' ? ' | ' : ' ';
-	return cited
+	// A row cited twice is still one row. Joined to itself it printed figures
+	// no row holds (`345 | 12` twice carries `12 345`), and a few hundred
+	// thousand repeats of one long row cost its length that many times over.
+	return [...new Set(cited)]
 		.map((number) => rows[number - first])
 		.filter((row): row is readonly string[] => row !== undefined)
 		.map((row) => row.join(glue))
