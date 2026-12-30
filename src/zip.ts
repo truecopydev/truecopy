@@ -122,9 +122,13 @@ function entriesOf(bytes: Uint8Array, view: DataView): Entry[] {
 }
 
 /** The bytes of one entry, still compressed. The local header is read for its
- *  own name and extra lengths only: they are allowed to differ from the
+ *  own name and extra lengths: the extra field is allowed to differ from the
  *  directory's, and reading the data at the wrong offset is how an archive
- *  reader returns a plausible mess. */
+ *  reader returns a plausible mess.
+ *
+ *  Its NAME is not allowed to differ. A reader that walks the local headers
+ *  would open these bytes under another name than the directory gives them, so
+ *  two programs would show two documents from one file, each with a valid CRC. */
 function compressedBytes(bytes: Uint8Array, view: DataView, entry: Entry): Uint8Array {
 	const at = entry.localHeaderOffset;
 	if (at + 30 > view.byteLength || view.getUint32(at, true) !== LOCAL_FILE_HEADER) {
@@ -132,6 +136,10 @@ function compressedBytes(bytes: Uint8Array, view: DataView, entry: Entry): Uint8
 	}
 	const nameLength = view.getUint16(at + 26, true);
 	const extraLength = view.getUint16(at + 28, true);
+	const localName = new TextDecoder().decode(bytes.subarray(at + 30, at + 30 + nameLength));
+	if (localName !== entry.name) {
+		throw new UnreadableArchive('unsupported-archive', 'This archive names one entry two ways.');
+	}
 	const from = at + 30 + nameLength + extraLength;
 	const to = from + entry.compressedSize;
 	if (to > bytes.byteLength) {
@@ -204,9 +212,16 @@ export async function fileFromArchive(
 	maximumBytes: number
 ): Promise<Uint8Array> {
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-	const entry = entriesOf(bytes, view).find((candidate) => candidate.name === name);
+	const [entry, ...homonyms] = entriesOf(bytes, view).filter(
+		(candidate) => candidate.name === name
+	);
 	if (entry === undefined) {
 		throw new UnreadableArchive('entry-absent', `This archive holds no ${name}.`);
+	}
+	// Two entries under one name: one reader opens the first, another the last,
+	// and each shows figures the other never printed. Choosing is guessing.
+	if (homonyms.length > 0) {
+		throw new UnreadableArchive('unsupported-archive', `This archive holds ${name} twice.`);
 	}
 	if (entry.compressedSize === NEEDS_ZIP64 || entry.uncompressedSize === NEEDS_ZIP64) {
 		throw new UnreadableArchive('unsupported-archive', 'This archive is ZIP64.');

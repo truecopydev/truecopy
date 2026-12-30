@@ -9,6 +9,13 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+### Fixed
+
+- **An archive that names an entry twice is refused.** A `.docx` or `.odt` holding two `word/document.xml`, or whose local header names the entry otherwise than the directory does, was read from the first one found: another program opens the other, and the two show different figures with valid checksums. Both come back as `unsupported-archive`.
+- **The tables of one document are bounded together.** A row was limited to 16 384 columns and nothing limited their sum: a few thousand short rows, each with one cell spanning the whole sheet, took gigabytes. Past two million fields the document is refused as `entry-too-big`.
+- **A row cited twice counts once.** `citedText` joined a repeated row to itself, so `345 | 12` cited twice carried `12 345`, a figure no row prints, and `check_citations` accepted it. It also let a small request build a very large text.
+- **`truecopy-mcp` refuses a batch of more than 64 messages**, with JSON-RPC error -32600. A single line could ask for the tool catalogue twenty thousand times and hold every answer in memory.
+
 ## [2.0.41] - 2026-12-29
 
 ### Added

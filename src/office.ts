@@ -109,6 +109,8 @@ function withoutTrailingTabs(text: string): string {
 class Body {
 	readonly lines: string[][] = [];
 	private readonly tables: Table[] = [];
+	/** The fields laid out so far, every table of the document together. */
+	private fields = 0;
 	private paragraph = '';
 
 	/** The cell being filled, when there is one. */
@@ -150,6 +152,13 @@ class Body {
 		const held = this.cell;
 		for (const row of table.rows) {
 			const fields = fieldsOf(row);
+			this.fields += fields.length;
+			if (this.fields > MAXIMUM_FIELDS) {
+				throw new UnreadableArchive(
+					'entry-too-big',
+					'These tables hold more cells than any document prints.'
+				);
+			}
 			if (!fields.some((field) => field !== '')) continue;
 			if (held === null) this.lines.push(fields);
 			else held.text += `${fields.filter((field) => field !== '').join(' ')} `;
@@ -208,6 +217,13 @@ class Body {
  *  file's word and drives an allocation, so a few bytes saying a cell covers a
  *  billion columns would otherwise take the memory of the tab. */
 const MAXIMUM_COLUMNS = 16_384;
+
+/** The fields every table of one document may lay out together. The width of
+ *  a row is bounded above, and that bound alone is not one: a few thousand rows
+ *  of seventy bytes, each holding one cell that spans the whole sheet, kept
+ *  sixteen thousand fields apiece. Two million is a hundred thousand rows of
+ *  twenty columns, well past what a text document prints. */
+const MAXIMUM_FIELDS = 2_000_000;
 
 /** A row of cells laid back onto its grid: one field per column, and a column
  *  the document left empty stays an empty field rather than closing the gap. */
