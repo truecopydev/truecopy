@@ -9,6 +9,8 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+## [2.0.42] - 2026-12-31
+
 ### Added
 
 - **`measuredText` spaces the text of a row as the page printed it.** On a justified dividend release, the cut found a column boundary inside a number and `document.text` read `un dividende de 1\t4,30 euros` where the page prints 14,30 (#173). With the option, items that touch are joined whatever the cut says, and a word space inside a column is kept. Off unless asked for: it moves row text, never the cells.
