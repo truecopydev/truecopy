@@ -558,6 +558,42 @@ describe('openDocument, on a page displayed sideways', () => {
 	});
 });
 
+describe('measuredText', () => {
+	const engine = {
+		getDocument: () => ({
+			promise: Promise.resolve({
+				numPages: 1,
+				getPage: async () => ({
+					getViewport: () => ({ width: 600, height: 800 }),
+					getTextContent: async () => ({
+						items: [
+							{ str: '1', transform: [12, 0, 0, 12, 100, 700], width: 6 },
+							{ str: '4,3', transform: [12, 0, 0, 12, 106.07, 700], width: 15.75 },
+							{ str: 'euros', transform: [12, 0, 0, 12, 123.7, 700], width: 28 }
+						]
+					}),
+					cleanup: () => undefined
+				})
+			}),
+			destroy: async () => undefined
+		})
+	} as unknown as PdfEngine;
+	const release = () =>
+		new File([pdfWithText([{ word: 'a', x: 10, y: 700 }])], 'release.pdf', {
+			type: 'application/pdf'
+		});
+
+	it('runs the words of a column together when not asked otherwise', async () => {
+		const document = await openDocument(release(), { pdfjs: engine });
+		expect(document.text).toBe('14,3euros');
+	});
+
+	it('spaces them as the page printed them', async () => {
+		const document = await openDocument(release(), { pdfjs: engine, measuredText: true });
+		expect(document.text).toBe('14,3 euros');
+	});
+});
+
 describe('positionedItems', () => {
 	it('turns an item into the displayed frame it is given', () => {
 		// pdf.js's matrix for a page displayed at /Rotate 90: device x is the

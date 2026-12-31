@@ -115,6 +115,24 @@ export interface OpenOptions extends Partial<Limits> {
 	 */
 	superscripts?: boolean;
 	/**
+	 * Space the text of a row as the page printed it. Off unless asked for.
+	 *
+	 * An engine breaks a line into items wherever glyph spacing changes, and a
+	 * page of prose has no columns, so a boundary found there can fall between
+	 * two items of one number. A dividend release set justified read
+	 * "un dividende de 1\t4,30 euros" for a printed 14,30, and "20\t25le
+	 * paiement" for "2025 le paiement". On, the gap decides first: items that
+	 * touch are joined whatever the cut says, items printed apart keep the tab
+	 * between two columns and take a space inside one.
+	 *
+	 * It is meant for prose. Two columns set so tight that their figures touch
+	 * would be joined as well, so a table is still read from its cells, which
+	 * this does not move. It changes `document.text` and the text of a row, so
+	 * it arrives as a knob and not as a new default. A source with no measured
+	 * width - a paste, a CSV, a .docx - reads as before.
+	 */
+	measuredText?: boolean;
+	/**
 	 * Place each item where the page DISPLAYS it, with the page's own rotation
 	 * applied, instead of where its content stream wrote it. Off unless asked
 	 * for.
@@ -733,7 +751,7 @@ function abandoned(page: PdfPage): never {
 async function textPageOf(
 	pdf: PdfFile,
 	pageNumber: number,
-	options: Pick<OpenOptions, 'superscripts' | 'rotatedPages'>,
+	options: Pick<OpenOptions, 'superscripts' | 'rotatedPages' | 'measuredText'>,
 	run: PdfRun
 ): Promise<TextPage> {
 	// An engine whose cancel does not reject what is in flight still answers
@@ -753,7 +771,8 @@ async function textPageOf(
 		viewport.width,
 		viewport.height,
 		items,
-		options.superscripts ?? false
+		options.superscripts ?? false,
+		options.measuredText ?? false
 	);
 	const slant = slantOf(content.items, items);
 	page.cleanup();
