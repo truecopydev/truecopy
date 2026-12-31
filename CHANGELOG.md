@@ -9,6 +9,10 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+### Added
+
+- **`measuredText` spaces the text of a row as the page printed it.** On a justified dividend release, the cut found a column boundary inside a number and `document.text` read `un dividende de 1\t4,30 euros` where the page prints 14,30 (#173). With the option, items that touch are joined whatever the cut says, and a word space inside a column is kept. Off unless asked for: it moves row text, never the cells.
+
 ### Fixed
 
 - **An archive that names an entry twice is refused.** A `.docx` or `.odt` holding two `word/document.xml`, or whose local header names the entry otherwise than the directory does, was read from the first one found: another program opens the other, and the two show different figures with valid checksums. Both come back as `unsupported-archive`.

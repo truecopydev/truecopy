@@ -1086,3 +1086,56 @@ describe('superscripts', () => {
 		);
 	});
 });
+
+/*
+ * Geometry measured on a dividend release of 24 April 2026, 12 point glyphs:
+ * the halves of "14,30" and of "2025" touch, and the word space is 3 points.
+ */
+describe('measuredText', () => {
+	const piece = (text: string, x: number, width: number): PositionedItem => ({
+		text,
+		x,
+		y: 400,
+		width,
+		height: 12
+	});
+	const line = () => [
+		piece('l’exercice 20', 70.94, 62.15),
+		piece('25', 133.1, 12),
+		piece('le paiement d’un dividende de 1', 148.1, 154.28),
+		piece('4,30 euros par action.', 302.45, 103.68)
+	];
+	const cut = [133, 302.4];
+
+	it('leaves the tab inside the number when not asked otherwise', () => {
+		expect(rowsFrom(line(), cut)[0].text).toBe(
+			'l’exercice 20\t25le paiement d’un dividende de 1\t4,30 euros par action.'
+		);
+	});
+
+	it('reads the number and the word space as printed', () => {
+		expect(rowsFrom(line(), cut, false, true)[0].text).toBe(
+			'l’exercice 2025 le paiement d’un dividende de 14,30 euros par action.'
+		);
+	});
+
+	it('keeps the tab between two columns printed apart', () => {
+		const row = [piece('Resultat', 70, 48), piece('14,30', 300, 27), piece('6,05', 400, 21)];
+		expect(rowsFrom(row, [200, 350], false, true)[0].text).toBe('Resultat\t14,30\t6,05');
+	});
+
+	it('does not weld two figures printed one over the other', () => {
+		const row = [piece('Page 3 / 26', 200, 44), piece('25', 234.4, 8)];
+		expect(rowsFrom(row, [230], false, true)[0].text).toBe('Page 3 / 26\t25');
+	});
+
+	it('adds no second space where an item already carries one', () => {
+		const row = [piece('le solde ', 70, 45), piece('de', 118, 11)];
+		expect(rowsFrom(row, [], false, true)[0].text).toBe('le solde de');
+	});
+
+	it('answers by the column alone where nothing was measured', () => {
+		const row = [piece('a', 0, 0), piece('b', 0, 0), piece('c', 50, 0)];
+		expect(rowsFrom(row, [40], false, true)[0].text).toBe('ab\tc');
+	});
+});

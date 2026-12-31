@@ -289,7 +289,8 @@ export function columnAt(x: number, boundaries: number[]): number {
 function joinRow(
 	items: PositionedItem[],
 	boundaries: number[],
-	raised?: ReadonlySet<PositionedItem>
+	raised?: ReadonlySet<PositionedItem>,
+	measured = false
 ): string {
 	let text = items[0].text;
 	for (let i = 1; i < items.length; i++) {
@@ -307,9 +308,25 @@ function joinRow(
 			continue;
 		}
 		const sameColumn = columnAt(before.x, boundaries) === columnAt(after.x, boundaries);
-		text += (sameColumn ? '' : '\t') + after.text;
+		const joint = sameColumn ? '' : '\t';
+		text += (measured ? measuredJoint(before, after, joint) : joint) + after.text;
 	}
 	return text.trim();
+}
+
+/**
+ * What stands between two items when the gap on the page answers first.
+ *
+ * Glyphs that touch are one word whatever the cut says: a page of prose has no
+ * columns, and a boundary found there falls anywhere, "14,30" included. Items
+ * printed apart keep the tab of a column, and take a space inside one. Items
+ * printed one over the other are two texts, not one: the cut answers for them.
+ */
+function measuredJoint(before: PositionedItem, after: PositionedItem, joint: string): string {
+	if (before.width <= 0 || printedOver(before, after)) return joint;
+	if (!printedApart(before, after)) return '';
+	if (joint !== '') return joint;
+	return /\s$/u.test(before.text) || /^\s/u.test(after.text) ? '' : ' ';
 }
 
 /** The tallest glyph of a group, or zero when the source carries no geometry. */
@@ -426,7 +443,8 @@ function raisedWithin(row: PositionedItem[]): Set<PositionedItem> {
 export function rowsFrom(
 	items: PositionedItem[],
 	boundaries: number[],
-	superscripts = false
+	superscripts = false,
+	measuredText = false
 ): Row[] {
 	const placed = items
 		.filter((item) => item.text.trim() !== '')
@@ -442,7 +460,11 @@ export function rowsFrom(
 	return (superscripts ? folded(grouped) : grouped).map((group) => {
 		const ordered = [...group].sort((a, b) => a.x - b.x);
 		const marks = superscripts ? raisedWithin(ordered) : undefined;
-		return { y: ordered[0].y, items: ordered, text: joinRow(ordered, boundaries, marks) };
+		return {
+			y: ordered[0].y,
+			items: ordered,
+			text: joinRow(ordered, boundaries, marks, measuredText)
+		};
 	});
 }
 
@@ -468,9 +490,27 @@ function printedApart(before: PositionedItem, after: PositionedItem): boolean {
 	// zero widths and every item at the same x, so every gap reads as nought
 	// and the whole row would run together into one word.
 	if (before.width <= 0) return true;
-	const gap = after.x - (before.x + before.width);
+	return gapInCharacters(before, after) > TOUCHING;
+}
+
+/** A quarter of a character: under it, two items touch. */
+const TOUCHING = 1 / 4;
+
+/** The gap between two items, in characters of the first. */
+function gapInCharacters(before: PositionedItem, after: PositionedItem): number {
 	const perCharacter = before.width / Math.max(1, before.text.length);
-	return gap > perCharacter / 4;
+	return (after.x - (before.x + before.width)) / perCharacter;
+}
+
+/**
+ * Whether an item starts well inside the one before it.
+ *
+ * Over 99 French market filings, 176 pairs of digits stood in two columns
+ * without a gap: 158 within 0.2 character of touching, the halves of one number,
+ * and 18 more than two characters inside, a page count printed twice.
+ */
+function printedOver(before: PositionedItem, after: PositionedItem): boolean {
+	return gapInCharacters(before, after) < -TOUCHING;
 }
 
 /**
@@ -639,7 +679,8 @@ export function pageFrom(
 	width: number,
 	height: number,
 	items: PositionedItem[],
-	superscripts = false
+	superscripts = false,
+	measuredText = false
 ): TextPage {
 	const boundaries = columnBoundaries(items);
 	return {
@@ -647,7 +688,7 @@ export function pageFrom(
 		width,
 		height,
 		items,
-		rows: rowsFrom(items, boundaries, superscripts),
+		rows: rowsFrom(items, boundaries, superscripts, measuredText),
 		columnBoundaries: boundaries
 	};
 }
