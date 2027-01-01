@@ -179,7 +179,7 @@
 		"pdfjs-dist": "^6.2.108",
 		"prettier": "^3.9.6",
 		"rimraf": "^6.0.1",
-		"typescript": "^6.0.3",
+		"typescript": "^7.1.2",
 		"typescript-eslint": "^8.60.1",
 		"vitest": "^4.1.9"
 	},
