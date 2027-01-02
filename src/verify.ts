@@ -121,8 +121,11 @@ const HAS_LETTER = /\p{L}/u;
  * Digits a mark joins into something that is no quantity: a date, an hour, a
  * reference, two figures around a slash. Read as a number, `01/02/2026` is its
  * first two digits, and the claim `01/12/2025` was confirmed by that page.
+ * Arithmetic too: `100+200` read from its first digits is `100`, and a row
+ * printing 100 confirmed a sum the page does not print (audit Codex of
+ * 2027-01-01).
  */
-const JOINED = /\d(?:[-\u2013\u2212]| ?[/:] ?)\d/;
+const JOINED = /\d(?:[-\u2013\u2212]| ?[/:+=*\u00d7] ?)\d/;
 const DOTTED = /\d([.,])(\d+)(?:\1(\d+))+/;
 
 function isCompound(value: string): boolean {
@@ -230,13 +233,14 @@ function nearestWritten(cells: readonly string[], at: number, step: -1 | 1): str
 }
 
 /** The cell of a row that prints the figure, or -1. Never read across two cells. */
-function cellPrinting(line: Line, sought: string, lookup: Lookup): number {
+function cellPrinting(line: Line, sought: string, lookup: Lookup, from = 0): number {
 	// A cell whose bracket closes in the next one holds half a negative: what
 	// it reads, positive, is not what the page prints. Counting the brackets
 	// was not enough: `200 ) ( 300` counts even and pairs nothing, and
 	// `1 384` between `(` and `)` counts none (Codex review of truecopy#190).
 	return line.cells.findIndex(
 		(cell, at) =>
+			at >= from &&
 			pairsItsBrackets(cell) &&
 			!tornByANeighbour(line.cells, at) &&
 			figuresIn(cell).some((raw) => readDecimal(raw, lookup.mark, lookup.brackets) === sought)
@@ -281,10 +285,11 @@ const misread = (cell: string): boolean =>
 	ORPHAN_GROUP.test(cell);
 
 /** The figures a row prints, and whether every cell holding one was read surely. */
-function figuresOf(line: Line, table: Table): { printed: string[]; allSure: boolean } {
+function figuresOf(line: Line, table: Table, from = 0): { printed: string[]; allSure: boolean } {
 	const printed: string[] = [];
 	let allSure = true;
 	line.cells.forEach((cell, at) => {
+		if (at < from) return;
 		// A bracket alone in its cell is the end of a negative torn from the
 		// cell before: the row was cut wrong even where no digit shows it.
 		if (misread(cell)) allSure = false;
@@ -383,8 +388,17 @@ function standsAlone(groups: string[], from: number, to: number): boolean {
  * read surely from end to end. A label printed alone on its line, its figures
  * on the next, contradicts nothing: that row prints no figure at all.
  */
-function refusedBy(rows: Line[], scope: Line[], sought: string, lookup: Lookup): CheckedValue {
-	const read = rows.map((line) => ({ line, ...figuresOf(line, lookup.table) }));
+function refusedBy(
+	rows: Line[],
+	scope: Line[],
+	sought: string,
+	lookup: Lookup,
+	label: string
+): CheckedValue {
+	const read = rows.map((line) => ({
+		line,
+		...figuresOf(line, lookup.table, labelCells(line.cells, label))
+	}));
 	const printing = read.filter((row) => row.printed.length > 0);
 	const first = (printing[0] ?? read[0]).line;
 	const where = { labelled: true, page: first.page, row: first.number };
@@ -400,6 +414,17 @@ const LEADING_NOTE = /^\p{N}+/u;
 const OPENS_ON_A_LETTER = /^\p{L}/u;
 const SHORTEST_LABEL = 3;
 const ENDS_ON_A_DIGIT = /\p{N}$/u;
+
+/**
+ * How many cells the label takes at the head of a row, or 0 when it ends inside
+ * one. Its digits are the label's: `Scope 1` is not a row printing 1 (audit
+ * Codex of 2027-01-01).
+ */
+function labelCells(cells: string[], label: string): number {
+	const sought = squashed(label);
+	const last = cells.findIndex((_, at) => squashed(cells.slice(0, at + 1).join('')) === sought);
+	return last + 1;
+}
 
 /** Whether the first cells of a row, and no part of the next, spell the label. */
 const endsOnACell = (cells: string[], sought: string): boolean =>
@@ -480,11 +505,12 @@ function checkFigure(claim: ClaimedValue, sought: string, lookup: Lookup): Check
 	for (const line of named.rows) {
 		// The row is the whole of a labelled answer, and a slanted page has no sure row.
 		if (slanted(line, lookup)) break;
-		const cell = cellPrinting(line, sought, lookup);
+		const from = named.opening ? labelCells(line.cells, claim.label) : 0;
+		const cell = cellPrinting(line, sought, lookup, from);
 		if (cell !== -1) return confirmedBy(line, cell, true, lookup.table);
 	}
 	if (named.opening && !named.rows.some((line) => slanted(line, lookup)))
-		return refusedBy(named.rows, scope, sought, lookup);
+		return refusedBy(named.rows, scope, sought, lookup, claim.label);
 	return {
 		standing: 'not-found',
 		labelled: true,

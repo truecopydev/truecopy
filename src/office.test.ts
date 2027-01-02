@@ -382,6 +382,56 @@ describe('documentFromOdt', () => {
 		);
 	});
 
+	// Audit Codex of 2027-01-01: a row opening on `w:gridBefore` slid its
+	// amount under the heading of the column the document left out.
+	it('puts the first cell of a row after the columns it leaves out', async () => {
+		const cell = (text: string) => `<w:tc><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:tc>`;
+		const document = await read(
+			await docxWithBody(
+				'<w:tbl>' +
+					`<w:tr>${cell('Label')}${cell('2025')}${cell('2024')}</w:tr>` +
+					`<w:tr><w:trPr><w:gridBefore w:val="2"/></w:trPr>${cell('900')}</w:tr>` +
+					'</w:tbl>'
+			)
+		);
+		expect(document.pages[0].rows[1].items.map((item) => [item.x, item.text])).toEqual([
+			[2, '900']
+		]);
+	});
+
+	it('reads a `w:gridBefore` only at the head of a row of a table', async () => {
+		const cell = (text: string) => `<w:tc><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:tc>`;
+		const document = await read(
+			await docxWithBody(
+				'<w:p><w:gridBefore/><w:r><w:t>Intro</w:t></w:r></w:p>' +
+					'<w:tbl><w:gridBefore w:val="3"/>' +
+					`<w:tr>${cell('A')}<w:gridBefore w:val="5"/>${cell('B')}</w:tr>` +
+					'</w:tbl>'
+			)
+		);
+		expect(
+			document.pages[0].rows.map((row) => row.items.map((item) => [item.x, item.text]))
+		).toEqual([
+			[[0, 'Intro']],
+			[
+				[0, 'A'],
+				[1, 'B']
+			]
+		]);
+	});
+
+	it('reads a row repeated zero times as one row', async () => {
+		const document = await readOdt(
+			await odtWithBody(
+				'<table:table><table:table-row table:number-rows-repeated="0">' +
+					'<table:table-cell><text:p>A</text:p></table:table-cell></table:table-row></table:table>'
+			)
+		);
+		expect(document.pages[0].rows.map((row) => row.items.map((item) => item.text))).toEqual([
+			['A']
+		]);
+	});
+
 	it('writes a repeated empty cell once per column it stands for', async () => {
 		// `number-columns-repeated` is not a span: it is the same cell written
 		// once instead of three times. Reading it as a span would merge three
@@ -398,6 +448,73 @@ describe('documentFromOdt', () => {
 		expect(document.pages[0].rows[0].items.map((item) => [item.x, item.text])).toEqual([
 			[0, 'A'],
 			[4, 'B']
+		]);
+	});
+
+	// Audit Codex of 2027-01-01: the copies were laid before the text was read,
+	// so `500` repeated three times came back as two blanks and 500.
+	it('writes a repeated cell with content into every column it stands for', async () => {
+		const document = await readOdt(
+			await odtWithBody(
+				'<table:table><table:table-row>' +
+					'<table:table-cell><text:p>Fees</text:p></table:table-cell>' +
+					'<table:table-cell table:number-columns-repeated="3"><text:p>500</text:p></table:table-cell>' +
+					'<table:table-cell><text:p>B</text:p></table:table-cell>' +
+					'</table:table-row></table:table>'
+			)
+		);
+		expect(document.pages[0].rows[0].items.map((item) => [item.x, item.text])).toEqual([
+			[0, 'Fees'],
+			[1, '500'],
+			[2, '500'],
+			[3, '500'],
+			[4, 'B']
+		]);
+	});
+
+	// Audit Codex of 2027-01-01: a repeated row came back once, and its total was short.
+	it('writes a repeated row once per row it stands for, and an empty one once', async () => {
+		const document = await readOdt(
+			await odtWithBody(
+				'<table:table>' +
+					'<table:table-row table:number-rows-repeated="2">' +
+					'<table:table-cell><text:p>Fee</text:p></table:table-cell>' +
+					'<table:table-cell><text:p>40</text:p></table:table-cell>' +
+					'</table:table-row>' +
+					'<table:table-row table:number-rows-repeated="1000"><table:table-cell/></table:table-row>' +
+					'<table:table-row><table:table-cell><text:p>Total</text:p></table:table-cell></table:table-row>' +
+					'</table:table>'
+			)
+		);
+		expect(document.pages[0].rows.map((row) => row.items.map((item) => item.text))).toEqual([
+			['Fee', '40'],
+			['Fee', '40'],
+			['Total']
+		]);
+	});
+
+	it('refuses a repeated row that would lay out more cells than any document prints', async () => {
+		await expect(
+			readOdt(
+				await odtWithBody(
+					'<table:table><table:table-row table:number-rows-repeated="999999999">' +
+						'<table:table-cell><text:p>A</text:p></table:table-cell><table:table-cell><text:p>B</text:p></table:table-cell>' +
+						'</table:table-row></table:table>'
+				)
+			)
+		).rejects.toMatchObject({ reason: 'entry-too-big' });
+	});
+
+	it('lays no copies of a repeated cell written outside any row', async () => {
+		const document = await readOdt(
+			await odtWithBody(
+				'<table:table><table:table-cell table:number-columns-repeated="2"><text:p>X</text:p></table:table-cell>' +
+					'<table:table-row><table:table-cell><text:p>A</text:p></table:table-cell></table:table-row></table:table>'
+			)
+		);
+		expect(document.pages[0].rows.map((row) => row.items.map((item) => item.text))).toEqual([
+			['X'],
+			['A']
 		]);
 	});
 
