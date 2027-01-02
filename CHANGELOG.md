@@ -9,6 +9,12 @@ release PR is what stamps them.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`verifyValues` refuses a sum read from its first term.** `100+200` was read as `100`, and a row printing 100 confirmed it. A claim that joins two figures by `+`, `=`, `*` or `×` is no figure any more, like a date or a ratio.
+- **A label's own digits no longer confirm a figure.** Under `Scope 1`, the `1` of the label cell confirmed a claimed 1; the cells that spell the label are left out of the figures of its row, for confirming and for contradicting.
+- **Word and OpenDocument tables keep the columns and rows they abbreviate.** `w:gridBefore` now moves the first cell of a row past the columns it leaves out; a repeated OpenDocument cell with content is written into every column it stands for, not only the last; `table:number-rows-repeated` lays out each row it stands for (an empty row once).
+
 ## [2.0.42] - 2026-12-31
 
 ### Added

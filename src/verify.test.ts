@@ -545,6 +545,20 @@ describe('a claim that is not one bare number', () => {
 		expect(standings([['Rent', '1,234.50', '7.25']], ['1,234.50 / 7.99'])).toEqual(['not-found']);
 	});
 
+	// Audit Codex of 2027-01-01: `100+200` was read as 100.
+	it('does not confirm a sum by its first term', () => {
+		expect(standings([['Rent', '100']], ['100+200', '100 + 200', '100=200'])).toEqual(
+			Array(3).fill('not-found')
+		);
+		expect(standings([['Rent', '100+200']], ['100+200'])).toEqual(['confirmed']);
+	});
+
+	// Audit Codex of 2027-01-01: the digit of `Scope 1` confirmed a claim of 1.
+	it('does not read the digits of the label as a figure of its row', () => {
+		expect(standings([['Scope 1', '850']], [1], 'Scope 1')).toEqual(['contradicted']);
+		expect(standings([['Scope 1', '850', '1']], [1], 'Scope 1')).toEqual(['confirmed']);
+	});
+
 	it('does not contradict a date written another way', () => {
 		expect(standings([['Closing', '2026-02-01']], ['01/02/2026'], 'Closing')).toEqual([
 			'not-found'

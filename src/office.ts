@@ -72,8 +72,12 @@ interface Cell {
 interface Table {
 	rows: Cell[][];
 	current: Cell[] | null;
-	/** The grid place the next OpenDocument cell takes in the current row. */
+	/** The grid place the next cell takes in the current row. */
 	place: number;
+	/** The times the current OpenDocument row stands for itself. */
+	rowRepeat: number;
+	/** The copies the OpenDocument cell being read still owes, once its text is known. */
+	cellRepeat: { copies: number; span: number } | null;
 }
 
 /** Any element of the Word namespace, opening, closing or empty. One shape for
@@ -143,7 +147,7 @@ class Body {
 	}
 
 	openTable(): void {
-		this.tables.push({ rows: [], current: null, place: 0 });
+		this.tables.push({ rows: [], current: null, place: 0, rowRepeat: 1, cellRepeat: null });
 	}
 
 	closeTable(): void {
@@ -165,23 +169,72 @@ class Body {
 		}
 	}
 
-	openRow(): void {
+	openRow(repeat = 1): void {
 		const table = this.tables[this.tables.length - 1];
-		if (table !== undefined) Object.assign(table, { current: [], place: 0 });
+		if (table !== undefined) Object.assign(table, { current: [], place: 0, rowRepeat: repeat });
 	}
 
+	/** A row ends; an OpenDocument row repeated stands for that many rows, and
+	 *  dropping the copies under-counted every total they carry (audit Codex of
+	 *  2027-01-01). An empty row repeated prints nothing, so it is kept once. */
 	closeRow(): void {
 		const table = this.tables[this.tables.length - 1];
 		if (table === undefined) return;
-		if (table.current !== null) table.rows.push(table.current);
+		const row = table.current;
+		if (row !== null) {
+			const printed = row.some((cell) => cell.text.trim() !== '');
+			const copies = printed ? table.rowRepeat : 1;
+			// An early refusal of one absurd row; the bound on the whole document is
+			// `closeTable`'s running count, which every copy adds to.
+			if (copies * row.length > MAXIMUM_FIELDS) {
+				throw new UnreadableArchive(
+					'entry-too-big',
+					'These tables hold more cells than any document prints.'
+				);
+			}
+			for (let copy = 0; copy < copies; copy++) table.rows.push(row);
+		}
 		table.current = null;
+		table.rowRepeat = 1;
+	}
+
+	/** The columns a Word row leaves out before its first cell (`w:gridBefore`). */
+	skipColumns(count: number): void {
+		const table = this.tables[this.tables.length - 1];
+		if (table?.current?.length === 0) table.place = count;
 	}
 
 	openCell(): void {
-		const row = this.tables[this.tables.length - 1]?.current;
+		const table = this.tables[this.tables.length - 1];
+		const row = table?.current;
 		if (row === undefined || row === null) return;
 		const last = row[row.length - 1];
-		row.push({ text: '', column: last === undefined ? 0 : last.column + last.span, span: 1 });
+		row.push({
+			text: '',
+			column: last === undefined ? table.place : last.column + last.span,
+			span: 1
+		});
+	}
+
+	/** An OpenDocument cell repeated: the copies take its text, so they are laid
+	 *  once it is read (audit Codex of 2027-01-01). */
+	owe(copies: number, span: number): void {
+		const table = this.tables[this.tables.length - 1];
+		if (table !== undefined) table.cellRepeat = copies > 0 ? { copies, span } : null;
+	}
+
+	closeCell(): void {
+		const table = this.tables[this.tables.length - 1];
+		const owed = table?.cellRepeat ?? null;
+		const cell = this.cell;
+		if (owed === null || cell === null) return;
+		(table as Table).cellRepeat = null;
+		const text = cell.text;
+		for (let copy = 0; copy < owed.copies; copy++) {
+			this.openPlacedCell();
+			this.spanColumns(owed.span);
+			this.write(text);
+		}
 	}
 
 	/** An OpenDocument cell, on the grid place its row has reached: there every
@@ -264,6 +317,10 @@ const STRUCTURE: Record<string, (body: Body, tag: Tag) => void> = {
 	br: (body) => body.write(' '),
 	gridSpan: (body, tag) =>
 		body.spanColumns(Number.parseInt(VALUE.exec(tag.attributes)?.[1] ?? '1', 10)),
+	gridBefore: (body, tag) =>
+		body.skipColumns(
+			Math.min(Number.parseInt(VALUE.exec(tag.attributes)?.[1] ?? '0', 10) || 0, MAXIMUM_COLUMNS)
+		),
 	p: (body, tag) => {
 		if (tag.closing || tag.empty) body.endParagraph();
 	},
@@ -425,6 +482,7 @@ export const OPENDOCUMENT_BODY = 'content.xml';
 const ODF_NAME = /^<(\/?)([\w.-]+):([\w.-]+)/;
 
 const REPEATED = /table:number-columns-repeated="(\d+)"/;
+const ROWS_REPEATED = /table:number-rows-repeated="(\d+)"/;
 const SPANNED = /table:number-columns-spanned="(\d+)"/;
 const SPACES = /text:c="(\d+)"/;
 
@@ -586,15 +644,13 @@ function applyTag(
  */
 function odfElement(body: Body, name: string, tag: Tag): void {
 	if (tag.closing) {
-		if (name === 'p' || name === 'h') body.endParagraph();
-		else if (name === 'table') body.closeTable();
-		else if (name === 'table-row') body.closeRow();
+		odfClosing(body, name);
 		return;
 	}
 	if (name === 'tab') body.write('\t');
 	else if (name === 'line-break') body.write(' ');
 	else if (name === 's') body.write(' '.repeat(spaceCount(tag.attributes)));
-	else if (name === 'table-cell') openCells(body, tag.attributes);
+	else if (name === 'table-cell') openCells(body, tag);
 	else if (name === 'covered-table-cell') {
 		// A place a merge already took: it holds no text and opens no column, but
 		// it counts, or a cell after a merge DOWN slides into the merged column.
@@ -603,7 +659,20 @@ function odfElement(body: Body, name: string, tag: Tag): void {
 		// An empty `p` is a blank line.
 		if (name === 'p' || name === 'h') body.endParagraph();
 	} else if (name === 'table') body.openTable();
-	else if (name === 'table-row') body.openRow();
+	else if (name === 'table-row') body.openRow(rowRepeat(tag.attributes));
+}
+
+/** What the end of an element does to the body being read. */
+function odfClosing(body: Body, name: string): void {
+	if (name === 'p' || name === 'h') body.endParagraph();
+	else if (name === 'table') body.closeTable();
+	else if (name === 'table-row') body.closeRow();
+	else if (name === 'table-cell') body.closeCell();
+}
+
+/** How many rows `table:number-rows-repeated` stands for; at least one. */
+function rowRepeat(attributes: string): number {
+	return Number.parseInt(ROWS_REPEATED.exec(attributes)?.[1] ?? '1', 10) || 1;
 }
 
 /** How many spaces `text:s` stands for. Bounded, like the repeat below: a count
@@ -621,13 +690,16 @@ function jumpPast(source: string, closing: string, from: number): number {
 	return end === -1 ? source.length : end + closing.length;
 }
 
-/** A cell, and the columns it stands for. */
-function openCells(body: Body, attributes: string): void {
-	const { span, repeat } = cellShape(attributes);
-	for (let copy = 0; copy < repeat; copy++) {
+/** A cell, and the columns it stands for. An empty one is laid out whole at
+ *  once; one with content owes its copies until its text has been read. */
+function openCells(body: Body, tag: Tag): void {
+	const { span, repeat } = cellShape(tag.attributes);
+	const now = tag.empty ? repeat : 1;
+	for (let copy = 0; copy < now; copy++) {
 		body.openPlacedCell();
 		body.spanColumns(span);
 	}
+	if (!tag.empty) body.owe(repeat - 1, span);
 }
 
 /**
