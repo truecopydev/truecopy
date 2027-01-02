@@ -184,6 +184,8 @@ class Body {
 		if (row !== null) {
 			const printed = row.some((cell) => cell.text.trim() !== '');
 			const copies = printed ? table.rowRepeat : 1;
+			// An early refusal of one absurd row; the bound on the whole document is
+			// `closeTable`'s running count, which every copy adds to.
 			if (copies * row.length > MAXIMUM_FIELDS) {
 				throw new UnreadableArchive(
 					'entry-too-big',

@@ -550,6 +550,7 @@ describe('a claim that is not one bare number', () => {
 		expect(standings([['Rent', '100']], ['100+200', '100 + 200', '100=200'])).toEqual(
 			Array(3).fill('not-found')
 		);
+		expect(standings([['Rent', '100+200']], ['100+200'])).toEqual(['confirmed']);
 	});
 
 	// Audit Codex of 2027-01-01: the digit of `Scope 1` confirmed a claim of 1.

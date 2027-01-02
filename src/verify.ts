@@ -420,15 +420,12 @@ const ENDS_ON_A_DIGIT = /\p{N}$/u;
  * one. Its digits are the label's: `Scope 1` is not a row printing 1 (audit
  * Codex of 2027-01-01).
  */
-function labelCells(cells: string[], label: string): number {
-	const sought = squashed(label);
-	const last = cells.findIndex((_, at) => squashed(cells.slice(0, at + 1).join('')) === sought);
-	return last + 1;
-}
+const labelCells = (cells: string[], label: string): number =>
+	cellsSpelling(cells, squashed(label));
 
-/** Whether the first cells of a row, and no part of the next, spell the label. */
-const endsOnACell = (cells: string[], sought: string): boolean =>
-	cells.some((_, last) => squashed(cells.slice(0, last + 1).join('')) === sought);
+/** How many first cells of a row, and no part of the next, spell a squashed label; 0 for none. */
+const cellsSpelling = (cells: string[], sought: string): number =>
+	cells.findIndex((_, at) => squashed(cells.slice(0, at + 1).join('')) === sought) + 1;
 
 /**
  * A text as its letters and digits alone, without the note number it opens on.
@@ -468,7 +465,7 @@ function namedBy(scope: Line[], label: string): { rows: Line[]; opening: boolean
 		if (!row.startsWith(sought)) return false;
 		// A label ending on a digit must end where a cell does: `Scope 1` would
 		// otherwise name `Scope 10`, its figures glued on by the squash.
-		if (ENDS_ON_A_DIGIT.test(sought)) return endsOnACell(line.cells, sought);
+		if (ENDS_ON_A_DIGIT.test(sought)) return cellsSpelling(line.cells, sought) > 0;
 		return !OPENS_ON_A_LETTER.test(row.slice(sought.length));
 	});
 	if (opening.length > 0) return { rows: opening, opening: true };
